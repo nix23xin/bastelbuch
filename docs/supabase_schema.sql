@@ -1,0 +1,115 @@
+-- Supabase Schema & Row Level Security (RLS) für bastelprojekt_app
+-- Im Supabase SQL Editor ausführen.
+-- Alle Nutzdaten in `encrypted_data` sind client-seitig mit AES-256 verschlüsselt;
+-- der Wiederherstellungsschlüssel verlässt niemals das Gerät.
+
+-- 1. Haupttabellen (verschlüsselte Blobs pro Gerät)
+create table if not exists public.projects (
+  id text primary key,
+  device_id text not null,
+  owner_id uuid default auth.uid(),
+  encrypted_data text not null,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.materials (
+  id text primary key,
+  device_id text not null,
+  owner_id uuid default auth.uid(),
+  encrypted_data text not null,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.templates (
+  id text primary key,
+  device_id text not null,
+  owner_id uuid default auth.uid(),
+  encrypted_data text not null,
+  updated_at timestamptz not null default now()
+);
+
+-- 2. Berechtigungstabellen (Teilen & Rollen)
+create table if not exists public.project_permissions (
+  id uuid primary key default gen_random_uuid(),
+  project_id text not null,
+  user_id text not null,
+  role text not null check (role in ('view', 'comment', 'edit')),
+  owner_id uuid default auth.uid(),
+  created_at timestamptz not null default now(),
+  unique (project_id, user_id)
+);
+
+create table if not exists public.material_permissions (
+  id uuid primary key default gen_random_uuid(),
+  material_id text not null,
+  user_id text not null,
+  role text not null check (role in ('view', 'edit')),
+  owner_id uuid default auth.uid(),
+  created_at timestamptz not null default now(),
+  unique (material_id, user_id)
+);
+
+-- 3. Fehlende Spalten bei bereits existierenden Tabellen idempotent ergänzen
+alter table public.projects add column if not exists owner_id uuid default auth.uid();
+alter table public.materials add column if not exists owner_id uuid default auth.uid();
+alter table public.templates add column if not exists owner_id uuid default auth.uid();
+alter table public.project_permissions add column if not exists owner_id uuid default auth.uid();
+alter table public.material_permissions add column if not exists owner_id uuid default auth.uid();
+
+-- 4. Row Level Security aktivieren
+alter table public.projects enable row level security;
+alter table public.materials enable row level security;
+alter table public.templates enable row level security;
+alter table public.project_permissions enable row level security;
+alter table public.material_permissions enable row level security;
+
+-- 5. RLS-Policies für `projects`
+drop policy if exists "projects_owner_all" on public.projects;
+create policy "projects_owner_all" on public.projects
+  for all
+  using (auth.uid() = owner_id)
+  with check (auth.uid() = owner_id);
+
+-- 6. RLS-Policies für `materials`
+drop policy if exists "materials_owner_all" on public.materials;
+create policy "materials_owner_all" on public.materials
+  for all
+  using (auth.uid() = owner_id)
+  with check (auth.uid() = owner_id);
+
+-- 7. RLS-Policies für `templates`
+drop policy if exists "templates_owner_all" on public.templates;
+create policy "templates_owner_all" on public.templates
+  for all
+  using (auth.uid() = owner_id)
+  with check (auth.uid() = owner_id);
+
+-- 8. RLS-Policies für `project_permissions`
+drop policy if exists "project_permissions_owner_all" on public.project_permissions;
+create policy "project_permissions_owner_all" on public.project_permissions
+  for all
+  using (auth.uid() = owner_id)
+  with check (auth.uid() = owner_id);
+
+drop policy if exists "project_permissions_member_read" on public.project_permissions;
+create policy "project_permissions_member_read" on public.project_permissions
+  for select
+  using (
+    user_id = auth.uid()::text
+    or user_id = (auth.jwt() ->> 'email')
+  );
+
+-- 9. RLS-Policies für `material_permissions`
+drop policy if exists "material_permissions_owner_all" on public.material_permissions;
+create policy "material_permissions_owner_all" on public.material_permissions
+  for all
+  using (auth.uid() = owner_id)
+  with check (auth.uid() = owner_id);
+
+drop policy if exists "material_permissions_member_read" on public.material_permissions;
+create policy "material_permissions_member_read" on public.material_permissions
+  for select
+  using (
+    user_id = auth.uid()::text
+    or user_id = (auth.jwt() ->> 'email')
+  );
