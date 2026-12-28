@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/logo.png" alt="Bastelbuch Logo" width="140" />
+</p>
+
 # Bastelbuch
 
 **Bastelbuch** ist eine ruhige, offline-fähige Flutter-App für **macOS** und **Android** zur Verwaltung von Bastel-, Holz-, Elektronik-, Näh- und Werkstattprojekten – inklusive Materialvorrat, automatischer Einkaufsliste, GitHub-Projektimport und optionaler Ende-zu-Ende-verschlüsselter Cloud-Synchronisation.
