@@ -19,7 +19,7 @@ Fertige Builds für **macOS** (`Bastelbuch-macOS.zip`) und **Android** (`Bastelb
 
 ## Features
 
-- **Projektverwaltung im Krafio-Stil**
+- **Projektverwaltung mit Stil**
   - Visuelle Projektkarten mit Cover-Foto oder Paletten-Gradient, Status-Wechsel (`Geplant`, `In Arbeit`, `Pausiert`, `Abgeschlossen`) und Status-Filterleiste, Suche, Kategorie- und Tag-Filtern.
   - Eigene **Projekt-Innenansicht** (kein Popup) mit Hero-Banner, sichtbaren Scrollbars und 4 Tabs:
     - **Übersicht:** *„Wo ich aufgehört habe“*-Anker, integrierter **Session-Timer** (übernimmt gestoppte Zeit direkt ins Projekt), großer **Reihen-/Wiederholungs-Zähler**, abhakbare Arbeitsschritte mit Fälligkeitsdatum, Materialzuordnung und Fotogalerie.
