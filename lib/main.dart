@@ -8,6 +8,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:bastelprojekt_app/github_importer.dart';
 import 'package:bastelprojekt_app/notification_service.dart';
 import 'package:bastelprojekt_app/project_detail_page.dart';
@@ -417,6 +418,23 @@ class _AppShellState extends State<AppShell> {
       }
     }
 
+    if (!mounted) return;
+    // Verschlüsselter Foto-Sync über Supabase Storage (falls angemeldet)
+    if (widget.cloudSync.currentUserId != null) {
+      try {
+        final supportDir = await getApplicationSupportDirectory();
+        final photoCacheDir = '${supportDir.path}/synced_photos';
+        final withPhotos = await widget.cloudSync.syncProjectPhotos(
+          finalProjects,
+          recoveryKey: widget.store.getRecoveryKey(),
+          cacheDirPath: photoCacheDir,
+        );
+        finalProjects = withPhotos;
+        await widget.store.saveProjects(finalProjects);
+      } catch (_) {
+        // Foto-Sync-Fehler blockiert Projekt-Sync nicht
+      }
+    }
     if (!mounted) return;
     setState(() => _projects = finalProjects);
     ScaffoldMessenger.of(context).showSnackBar(

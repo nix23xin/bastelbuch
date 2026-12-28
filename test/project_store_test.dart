@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1030,5 +1031,44 @@ void main() {
   test('CloudSyncService verifyEmailOtp returns false when not configured', () async {
     final sync = CloudSyncService();
     expect(await sync.verifyEmailOtp('a@b.de', '123456'), isFalse);
+  });
+
+  test('RecoveryCryptoHelper encryptBytes and decryptBytes round-trip BBE2 payload', () {
+    final plain = Uint8List.fromList(List<int>.generate(256, (i) => i % 251));
+    const key = 'bastelbuch-test-recovery-key';
+
+    final encryptedA = RecoveryCryptoHelper.encryptBytes(plain, key);
+    final encryptedB = RecoveryCryptoHelper.encryptBytes(plain, key);
+
+    expect(encryptedA.sublist(0, 4), equals(Uint8List.fromList('BBE2'.codeUnits)));
+    expect(encryptedA, isNot(equals(encryptedB)));
+
+    final decrypted = RecoveryCryptoHelper.decryptBytes(encryptedA, key);
+    expect(decrypted, equals(plain));
+  });
+
+  test('CraftProject preserves remotePhotoKeys across JSON round-trip', () {
+    final project = CraftProject(
+      id: 'proj-photo-sync',
+      title: 'Foto Sync Test',
+      status: ProjectStatus.inWork,
+      steps: const [],
+      updatedAt: DateTime.utc(2026, 12, 28),
+      photoPaths: const ['/tmp/local/photo_1.jpg'],
+      remotePhotoKeys: const {'/tmp/local/photo_1.jpg': 'user-1/proj-photo-sync/abc.enc'},
+    );
+
+    final restored = CraftProject.fromMap(project.toMap());
+    expect(restored.remotePhotoKeys, equals(project.remotePhotoKeys));
+  });
+
+  test('CloudSyncService.buildRemotePhotoName hashes local path to .enc filename', () {
+    const localPath = '/Users/secret/private_photo.jpg';
+    final remoteName = CloudSyncService.buildRemotePhotoName(localPath);
+
+    expect(remoteName, endsWith('.enc'));
+    expect(remoteName.length, equals(64 + 4));
+    expect(remoteName.contains('private_photo'), isFalse);
+    expect(remoteName, equals(CloudSyncService.buildRemotePhotoName(localPath)));
   });
 }

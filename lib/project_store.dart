@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
@@ -55,6 +56,46 @@ class RecoveryCryptoHelper {
       return enc.Encrypter(enc.AES(key)).decrypt(cipher, iv: iv);
     }
     return stored;
+  }
+
+  static final List<int> _binaryMagic = utf8.encode('BBE2');
+
+  /// Verschlüsselt binäre Foto-Daten client-seitig mit PBKDF2-HMAC-SHA256 + AES-256.
+  static Uint8List encryptBytes(Uint8List plainBytes, String recoveryKey) {
+    if (recoveryKey.isEmpty) return plainBytes;
+    final random = Random.secure();
+    final salt = Uint8List.fromList(
+      List<int>.generate(16, (_) => random.nextInt(256)),
+    );
+    final key = _derivePbkdf2Key(recoveryKey, salt);
+    final iv = enc.IV.fromSecureRandom(16);
+    final encrypted =
+        enc.Encrypter(enc.AES(key)).encryptBytes(plainBytes, iv: iv);
+    return Uint8List.fromList([
+      ..._binaryMagic,
+      ...salt,
+      ...iv.bytes,
+      ...encrypted.bytes,
+    ]);
+  }
+
+  /// Entschlüsselt binäre Foto-Daten (`BBE2`-Header). Unverschlüsselte Bytes
+  /// werden unverändert zurückgegeben.
+  static Uint8List decryptBytes(Uint8List storedBytes, String recoveryKey) {
+    if (storedBytes.length > 36 &&
+        storedBytes[0] == _binaryMagic[0] &&
+        storedBytes[1] == _binaryMagic[1] &&
+        storedBytes[2] == _binaryMagic[2] &&
+        storedBytes[3] == _binaryMagic[3]) {
+      final salt = Uint8List.sublistView(storedBytes, 4, 20);
+      final iv = enc.IV(Uint8List.sublistView(storedBytes, 20, 36));
+      final cipher = enc.Encrypted(Uint8List.sublistView(storedBytes, 36));
+      final key = _derivePbkdf2Key(recoveryKey, salt);
+      return Uint8List.fromList(
+        enc.Encrypter(enc.AES(key)).decryptBytes(cipher, iv: iv),
+      );
+    }
+    return storedBytes;
   }
 
   static enc.Key _derivePbkdf2Key(String recoveryKey, Uint8List salt) {
@@ -220,6 +261,7 @@ class CraftProject {
   final List<String> photoPaths;
   final String? whereILeftOff;
   final int counterValue;
+  final Map<String, String> remotePhotoKeys;
 
   CraftProject({
     required this.id,
@@ -237,6 +279,7 @@ class CraftProject {
     this.photoPaths = const [],
     this.whereILeftOff,
     this.counterValue = 0,
+    this.remotePhotoKeys = const {},
   });
 
   CraftProject copyWith({
@@ -259,6 +302,7 @@ class CraftProject {
     String? whereILeftOff,
     bool clearWhereILeftOff = false,
     int? counterValue,
+    Map<String, String>? remotePhotoKeys,
   }) {
     return CraftProject(
       id: id ?? this.id,
@@ -279,6 +323,7 @@ class CraftProject {
       whereILeftOff:
           clearWhereILeftOff ? null : (whereILeftOff ?? this.whereILeftOff),
       counterValue: counterValue ?? this.counterValue,
+      remotePhotoKeys: remotePhotoKeys ?? this.remotePhotoKeys,
     );
   }
 
@@ -306,6 +351,7 @@ class CraftProject {
       if (whereILeftOff != null && whereILeftOff!.isNotEmpty)
         'whereILeftOff': whereILeftOff,
       if (counterValue != 0) 'counterValue': counterValue,
+      if (remotePhotoKeys.isNotEmpty) 'remotePhotoKeys': remotePhotoKeys,
     };
   }
 
@@ -329,6 +375,12 @@ class CraftProject {
         (map['photoPaths'] as List?)?.map((e) => e.toString()).toList() ??
             const [];
 
+    final remotePhotoKeys =
+        (map['remotePhotoKeys'] as Map?)?.map(
+              (k, v) => MapEntry(k.toString(), v.toString()),
+            ) ??
+            const <String, String>{};
+
     return CraftProject(
       id: map['id'] as String,
       title: map['title'] as String,
@@ -349,6 +401,7 @@ class CraftProject {
       photoPaths: photoPaths,
       whereILeftOff: map['whereILeftOff'] as String?,
       counterValue: (map['counterValue'] as num?)?.toInt() ?? 0,
+      remotePhotoKeys: remotePhotoKeys,
     );
   }
 }
@@ -1933,6 +1986,7 @@ class CloudSyncService {
   static const _projectsTable = 'projects';
   static const _materialsTable = 'materials';
   static const _templatesTable = 'templates';
+  static const _photosBucket = 'bastelbuch-photos';
 
   SupabaseClient? _client;
   String? _deviceId;
@@ -2183,6 +2237,117 @@ class CloudSyncService {
     _materialRolesCache.clear();
     await signOut();
     return ok;
+  }
+
+  /// Erzeugt einen stabilen, anonymen Dateinamen für Supabase Storage
+  /// (ohne lokale Benutzernamen oder Verzeichnispfade).
+  static String buildRemotePhotoName(String localPath) {
+    final digest = sha256.convert(utf8.encode(localPath)).toString();
+    return '$digest.enc';
+  }
+
+  /// Lädt eine lokale Bilddatei client-seitig verschlüsselt in den privaten
+  /// Supabase-Storage-Bucket `bastelbuch-photos` hoch und gibt den Remote-Key zurück.
+  Future<String?> uploadEncryptedPhoto(
+    String localPath, {
+    required String recoveryKey,
+  }) async {
+    final uid = currentUserId;
+    if (!isConfigured || uid == null) return null;
+    final file = File(localPath);
+    if (!file.existsSync()) return null;
+    try {
+      final plainBytes = await file.readAsBytes();
+      final payload =
+          RecoveryCryptoHelper.encryptBytes(plainBytes, recoveryKey);
+      final remoteKey = '$uid/${buildRemotePhotoName(localPath)}';
+      await _supabase.storage.from(_photosBucket).uploadBinary(
+            remoteKey,
+            payload,
+            fileOptions: const FileOptions(upsert: true),
+          );
+      return remoteKey;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Lädt eine verschlüsselte Bilddatei aus Supabase Storage, entschlüsselt sie
+  /// lokal und speichert sie in `targetDirPath`.
+  Future<String?> downloadEncryptedPhoto(
+    String remoteKey, {
+    required String recoveryKey,
+    required String targetDirPath,
+  }) async {
+    if (!isConfigured || currentUserId == null) return null;
+    try {
+      final encryptedBytes =
+          await _supabase.storage.from(_photosBucket).download(remoteKey);
+      final plainBytes =
+          RecoveryCryptoHelper.decryptBytes(encryptedBytes, recoveryKey);
+      final dir = Directory(targetDirPath);
+      if (!dir.existsSync()) dir.createSync(recursive: true);
+      final fileName =
+          remoteKey.split('/').last.replaceAll('.enc', '.jpg');
+      final outFile = File('${dir.path}/$fileName');
+      await outFile.writeAsBytes(plainBytes, flush: true);
+      return outFile.path;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Synchronisiert alle Projektfotos:
+  /// - Lokal vorhandene Fotos werden verschlüsselt hochgeladen und unter `remotePhotoKeys` vermerkt.
+  /// - Lokal fehlende Fotos mit bekanntem `remoteKey` werden heruntergeladen und entschlüsselt.
+  Future<List<CraftProject>> syncProjectPhotos(
+    List<CraftProject> projects, {
+    required String recoveryKey,
+    required String cacheDirPath,
+  }) async {
+    if (!isConfigured || currentUserId == null) return projects;
+    final synced = <CraftProject>[];
+    for (final p in projects) {
+      if (p.photoPaths.isEmpty && p.remotePhotoKeys.isEmpty) {
+        synced.add(p);
+        continue;
+      }
+      final nextPaths = <String>[];
+      final nextRemote = Map<String, String>.from(p.remotePhotoKeys);
+
+      for (final path in p.photoPaths) {
+        if (File(path).existsSync()) {
+          nextPaths.add(path);
+          if (!nextRemote.containsKey(path)) {
+            final key =
+                await uploadEncryptedPhoto(path, recoveryKey: recoveryKey);
+            if (key != null) nextRemote[path] = key;
+          }
+        } else {
+          final remoteKey = nextRemote[path];
+          if (remoteKey != null) {
+            final downloaded = await downloadEncryptedPhoto(
+              remoteKey,
+              recoveryKey: recoveryKey,
+              targetDirPath: cacheDirPath,
+            );
+            if (downloaded != null) {
+              nextPaths.add(downloaded);
+              nextRemote[downloaded] = remoteKey;
+            } else {
+              nextPaths.add(path);
+            }
+          } else {
+            nextPaths.add(path);
+          }
+        }
+      }
+
+      synced.add(
+        p.copyWith(photoPaths: nextPaths, remotePhotoKeys: nextRemote),
+      );
+    }
+    return synced;
   }
 
   /// Die ID des aktuell angemeldeten Nutzers (oder `null`, wenn niemand

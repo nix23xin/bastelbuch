@@ -132,9 +132,47 @@ begin
   delete from public.projects where owner_id = uid;
   delete from public.materials where owner_id = uid;
   delete from public.templates where owner_id = uid;
+  delete from storage.objects where bucket_id = 'bastelbuch-photos' and owner = uid;
   delete from auth.users where id = uid;
 end;
 $$;
 
 revoke all on function public.delete_user() from public;
 grant execute on function public.delete_user() to authenticated;
+
+-- 11. Verschlüsselter Foto-Sync (Supabase Storage Bucket + RLS)
+insert into storage.buckets (id, name, public)
+values ('bastelbuch-photos', 'bastelbuch-photos', false)
+on conflict (id) do nothing;
+
+drop policy if exists "bastelbuch_photos_owner_select" on storage.objects;
+create policy "bastelbuch_photos_owner_select" on storage.objects
+  for select
+  using (
+    bucket_id = 'bastelbuch-photos'
+    and auth.uid()::text = (storage.foldername(name))[1]
+  );
+
+drop policy if exists "bastelbuch_photos_owner_insert" on storage.objects;
+create policy "bastelbuch_photos_owner_insert" on storage.objects
+  for insert
+  with check (
+    bucket_id = 'bastelbuch-photos'
+    and auth.uid()::text = (storage.foldername(name))[1]
+  );
+
+drop policy if exists "bastelbuch_photos_owner_update" on storage.objects;
+create policy "bastelbuch_photos_owner_update" on storage.objects
+  for update
+  using (
+    bucket_id = 'bastelbuch-photos'
+    and auth.uid()::text = (storage.foldername(name))[1]
+  );
+
+drop policy if exists "bastelbuch_photos_owner_delete" on storage.objects;
+create policy "bastelbuch_photos_owner_delete" on storage.objects
+  for delete
+  using (
+    bucket_id = 'bastelbuch-photos'
+    and auth.uid()::text = (storage.foldername(name))[1]
+  );
