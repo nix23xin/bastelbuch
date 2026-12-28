@@ -4,6 +4,19 @@
 
 ---
 
+## Download (Plug & Play)
+
+Fertige Builds für **macOS** (`Bastelbuch-macOS.zip`) und **Android** (`Bastelbuch-Android.apk`) gibt es direkt unter:
+
+👉 **[Neuestes Release herunterladen](https://github.com/nix23xin/bastelbuch/releases/latest)**
+
+- **macOS:** ZIP entpacken, `Bastelbuch.app` in *Programme* ziehen. Beim ersten Start (da nicht über den Mac App Store signiert) ggf. per **Rechtsklick → Öffnen** starten.
+- **Android:** `Bastelbuch-Android.apk` herunterladen und auf dem Gerät installieren (*Installation aus unbekannten Quellen* zulassen).
+
+*(Die öffentlichen Release-Builds laufen komplett lokal ohne Account oder Server. Optionaler Cloud-Sync über ein eigenes Supabase-Projekt ist unten beschrieben.)*
+
+---
+
 ## Features
 
 - **Projektverwaltung im Krafio-Stil**
