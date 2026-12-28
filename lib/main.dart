@@ -135,23 +135,74 @@ class _BastelAppState extends State<BastelApp> {
           backgroundColor: canvas,
           foregroundColor: _ink,
           elevation: 0,
+          scrolledUnderElevation: 0,
           centerTitle: false,
         ),
         cardTheme: CardThemeData(
           color: Colors.white,
-          elevation: 0,
+          elevation: 1.5,
+          shadowColor: lightScheme.primary.withValues(alpha: 0.12),
           margin: EdgeInsets.zero,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-            side: const BorderSide(color: _line),
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: _line.withValues(alpha: 0.8)),
           ),
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: Colors.white,
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: _line),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: _line),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(color: lightScheme.primary, width: 1.6),
+          ),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          ),
+        ),
+        chipTheme: ChipThemeData(
+          shape: const StadiumBorder(),
+          side: BorderSide(color: _line.withValues(alpha: 0.9)),
+        ),
+        dialogTheme: DialogThemeData(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+          ),
+        ),
+        navigationBarTheme: NavigationBarThemeData(
+          backgroundColor: Colors.white,
+          indicatorColor: lightScheme.primaryContainer,
+          elevation: 4,
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         ),
         textTheme: const TextTheme(
           headlineMedium: TextStyle(
             color: _ink,
             fontSize: 28,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.5,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.6,
           ),
           titleLarge: TextStyle(
             color: _ink,
@@ -175,6 +226,7 @@ class _BastelAppState extends State<BastelApp> {
           backgroundColor: darkCanvas,
           foregroundColor: Colors.white,
           elevation: 0,
+          scrolledUnderElevation: 0,
           centerTitle: false,
         ),
         cardTheme: CardThemeData(
@@ -182,16 +234,65 @@ class _BastelAppState extends State<BastelApp> {
           elevation: 0,
           margin: EdgeInsets.zero,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(20),
             side: BorderSide(color: Colors.white.withValues(alpha: 0.14)),
           ),
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: darkSurface,
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.16)),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.16)),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(color: darkScheme.primary, width: 1.6),
+          ),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          ),
+        ),
+        chipTheme: ChipThemeData(
+          shape: const StadiumBorder(),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.16)),
+        ),
+        dialogTheme: DialogThemeData(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+          ),
+        ),
+        navigationBarTheme: NavigationBarThemeData(
+          backgroundColor: darkSurface,
+          indicatorColor: darkScheme.primaryContainer,
+          elevation: 2,
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         ),
         textTheme: const TextTheme(
           headlineMedium: TextStyle(
             color: Colors.white,
             fontSize: 28,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.5,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.6,
           ),
           titleLarge: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
           titleMedium: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600),
@@ -445,6 +546,30 @@ class _AppShellState extends State<AppShell> {
               : 'Synchronisation abgeschlossen (${result.conflicts.length} Konflikt(e) gelöst).',
         ),
         behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  Widget _animatedPage() {
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 240),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, animation) {
+        return FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, 0.025),
+              end: Offset.zero,
+            ).animate(animation),
+            child: child,
+          ),
+        );
+      },
+      child: KeyedSubtree(
+        key: ValueKey<int>(_index),
+        child: _page(),
       ),
     );
   }
@@ -956,12 +1081,12 @@ class _AppShellState extends State<AppShell> {
                   ],
                 ),
                 const VerticalDivider(width: 1, color: _line),
-                Expanded(child: _page()),
+                Expanded(child: _animatedPage()),
               ],
             );
           }
 
-          return _page();
+          return _animatedPage();
         },
       ),
       bottomNavigationBar: MediaQuery.sizeOf(context).width < 820
@@ -1181,30 +1306,98 @@ class _OverviewPageState extends State<OverviewPage> {
     return _PageFrame(
       children: [
         const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                _t(context, 'Deine Werkbank', 'Your Workbench'),
-                style: Theme.of(context).textTheme.headlineMedium,
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Theme.of(context)
+                    .colorScheme
+                    .primaryContainer
+                    .withValues(alpha: 0.85),
+                Theme.of(context)
+                    .colorScheme
+                    .secondaryContainer
+                    .withValues(alpha: 0.55),
+              ],
+            ),
+            border: Border.all(
+              color: Theme.of(context)
+                  .colorScheme
+                  .primary
+                  .withValues(alpha: 0.18),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _t(context, 'Deine Werkbank', 'Your Workbench'),
+                      style: Theme.of(context).textTheme.headlineMedium,
+                    ),
+                  ),
+                  IconButton.filledTonal(
+                    onPressed: _customizeLayout,
+                    icon: const Icon(Icons.dashboard_customize_outlined),
+                    tooltip: _t(context, 'Ansicht anpassen', 'Customize view'),
+                  ),
+                ],
               ),
-            ),
-            IconButton(
-              onPressed: _customizeLayout,
-              icon: const Icon(Icons.dashboard_customize_outlined),
-              tooltip: _t(context, 'Ansicht anpassen', 'Customize view'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Text(
-          _t(
-            context,
-            'Ein ruhiger Überblick über das, woran du gerade tüffelst.',
-            'A calm overview of what you are currently crafting.',
+              const SizedBox(height: 6),
+              Text(
+                _t(
+                  context,
+                  'Ein ruhiger Überblick über das, woran du gerade tüftelst.',
+                  'A calm overview of what you are currently crafting.',
+                ),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .onSurface
+                          .withValues(alpha: 0.78),
+                    ),
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _HeroStatPill(
+                    icon: Icons.handyman_rounded,
+                    label: _t(
+                      context,
+                      '${widget.projects.length} Projekte',
+                      '${widget.projects.length} projects',
+                    ),
+                  ),
+                  _HeroStatPill(
+                    icon: Icons.check_circle_outline_rounded,
+                    label: _t(
+                      context,
+                      '${widget.projects.where((p) => p.status == ProjectStatus.completed).length} fertig',
+                      '${widget.projects.where((p) => p.status == ProjectStatus.completed).length} done',
+                    ),
+                  ),
+                  _HeroStatPill(
+                    icon: Icons.inventory_2_outlined,
+                    label: _t(
+                      context,
+                      '${widget.materials.length} Teile im Vorrat',
+                      '${widget.materials.length} items stocked',
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 22),
+        const SizedBox(height: 20),
         for (final id in visibleSections) _buildSection(id),
         Align(
           alignment: Alignment.centerLeft,
@@ -4484,14 +4677,19 @@ class _ProjectCard extends StatelessWidget {
                     ),
                   ],
                   const SizedBox(height: 10),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: LinearProgressIndicator(
-                      value: progress,
-                      minHeight: 6,
-                      backgroundColor:
-                          scheme.primaryContainer.withValues(alpha: 0.55),
-                      color: accent,
+                  TweenAnimationBuilder<double>(
+                    tween: Tween<double>(begin: 0, end: progress),
+                    duration: const Duration(milliseconds: 500),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, animatedProgress, _) => ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: LinearProgressIndicator(
+                        value: animatedProgress,
+                        minHeight: 7,
+                        backgroundColor:
+                            scheme.primaryContainer.withValues(alpha: 0.55),
+                        color: accent,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -4526,8 +4724,11 @@ class _ProjectCard extends StatelessWidget {
 
   Future<void> _openProjectDetailPage(BuildContext context) async {
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ProjectDetailPage(
+      PageRouteBuilder<void>(
+        transitionDuration: const Duration(milliseconds: 260),
+        reverseTransitionDuration: const Duration(milliseconds: 220),
+        pageBuilder: (context, animation, secondaryAnimation) =>
+            ProjectDetailPage(
           initialProject: project,
           store: store,
           materials: materials,
@@ -4538,6 +4739,22 @@ class _ProjectCard extends StatelessWidget {
           ),
           onDeleteProject: onDelete != null ? (_) => onDelete!() : null,
         ),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+          );
+          return FadeTransition(
+            opacity: curved,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0.03, 0),
+                end: Offset.zero,
+              ).animate(curved),
+              child: child,
+            ),
+          );
+        },
       ),
     );
   }
@@ -4964,6 +5181,45 @@ class _PalettePickerCard extends StatelessWidget {
           }).toList(),
         ),
       ],
+    );
+  }
+}
+
+class _HeroStatPill extends StatelessWidget {
+  const _HeroStatPill({
+    required this.icon,
+    required this.label,
+  });
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: scheme.surface.withValues(alpha: 0.78),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: scheme.primary.withValues(alpha: 0.14),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: scheme.primary),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurface,
+                  fontWeight: FontWeight.w600,
+                ),
+          ),
+        ],
+      ),
     );
   }
 }
