@@ -1026,4 +1026,9 @@ void main() {
     expect(await store.loadProjects(), isEmpty);
     expect(await store.loadShoppingStatuses(), isEmpty);
   });
+
+  test('CloudSyncService verifyEmailOtp returns false when not configured', () async {
+    final sync = CloudSyncService();
+    expect(await sync.verifyEmailOtp('a@b.de', '123456'), isFalse);
+  });
 }

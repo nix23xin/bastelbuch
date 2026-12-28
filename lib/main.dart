@@ -2547,9 +2547,11 @@ class SettingsPage extends StatefulWidget {
 
 class _SettingsPageState extends State<SettingsPage> {
   bool _isSignedIn = false;
+  bool _otpSent = false;
   bool _isLoading = false;
   List<Map<String, dynamic>> _collaborators = [];
   String _loginEmail = '';
+  String _otpCode = '';
   String _inviteEmail = '';
   String _inviteRole = 'view';
   String? _selectedProjectId;
@@ -2618,19 +2620,52 @@ class _SettingsPageState extends State<SettingsPage> {
     if (mounted) {
       setState(() {
         _isLoading = false;
-        if (ok) _isSignedIn = true;
+        if (ok) _otpSent = true;
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             ok
-                ? 'Magic Link an $email gesendet.'
-                : 'Anmeldung fehlgeschlagen.',
+                ? _t(
+                    context,
+                    'Code an $email gesendet. Bitte 6-stelligen Code unten eingeben.',
+                    'Code sent to $email. Enter the 6-digit code below.',
+                  )
+                : _t(
+                    context,
+                    'Anmeldung fehlgeschlagen.',
+                    'Sign-in failed.',
+                  ),
           ),
           behavior: SnackBarBehavior.floating,
         ),
       );
-      if (ok) _loadCollaborators();
+    }
+  }
+
+  Future<void> _verifyOtp() async {
+    final email = _loginEmail.trim();
+    final code = _otpCode.trim();
+    if (email.isEmpty || code.isEmpty) return;
+    setState(() => _isLoading = true);
+    final ok = await _sync.verifyEmailOtp(email, code);
+    if (mounted) {
+      setState(() {
+        _isLoading = false;
+        _isSignedIn = ok && _sync.currentUser != null;
+        if (_isSignedIn) _otpSent = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _isSignedIn
+                ? _t(context, 'Erfolgreich angemeldet.', 'Signed in successfully.')
+                : _t(context, 'Ungültiger oder abgelaufener Code.', 'Invalid or expired code.'),
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      if (_isSignedIn) _loadCollaborators();
     }
   }
 
@@ -2875,7 +2910,7 @@ class _SettingsPageState extends State<SettingsPage> {
                               OutlinedButton.icon(
                                 onPressed: _signIn,
                                 icon: const Icon(Icons.mail_outline),
-                                label: const Text('Anmelden'),
+                                label: Text(_t(context, 'Code senden', 'Send code')),
                               )
                             else
                               const SizedBox(
@@ -2885,6 +2920,32 @@ class _SettingsPageState extends State<SettingsPage> {
                               ),
                           ],
                         ),
+                        if (_otpSent) ...[
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  decoration: InputDecoration(
+                                    labelText: _t(
+                                      context,
+                                      '6-stelliger Code aus E-Mail',
+                                      '6-digit email code',
+                                    ),
+                                    border: const OutlineInputBorder(),
+                                  ),
+                                  onChanged: (v) => _otpCode = v,
+                                  keyboardType: TextInputType.number,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              FilledButton(
+                                onPressed: _isLoading ? null : _verifyOtp,
+                                child: Text(_t(context, 'Bestätigen', 'Verify')),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   if (_isSignedIn) ...[

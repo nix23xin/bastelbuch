@@ -2113,13 +2113,30 @@ class CloudSyncService {
 
   // ── Supabase Auth (Magic Link) ────────────────────────────────────
 
-  /// Sendet einen Magic Link an `email`. Gibt `true` zurück, wenn die
-  /// E-Mail versandt wurde (oder Cloud nicht konfiguriert → `false`).
+  /// Sendet einen Magic Link / 6-stelligen OTP-Code an `email`.
+  /// Gibt `true` zurück, wenn die E-Mail versandt wurde (oder `false`, wenn
+  /// Cloud nicht konfiguriert / Fehler).
   Future<bool> signInWithMagicLink(String email) async {
     if (!isConfigured) return false;
     try {
       await _supabase.auth.signInWithOtp(email: email);
       return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Bestätigt den per E-Mail erhaltenen OTP-Code und stellt eine echte
+  /// authentifizierte Supabase-Session her (`currentUser != null`).
+  Future<bool> verifyEmailOtp(String email, String token) async {
+    if (!isConfigured) return false;
+    try {
+      final res = await _supabase.auth.verifyOTP(
+        type: OtpType.email,
+        email: email.trim(),
+        token: token.trim(),
+      );
+      return res.user != null || _supabase.auth.currentUser != null;
     } catch (_) {
       return false;
     }
