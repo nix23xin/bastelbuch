@@ -1043,7 +1043,10 @@ class _AppShellState extends State<AppShell> {
               children: [
                 NavigationRail(
                   selectedIndex: _index,
-                  onDestinationSelected: (value) => setState(() => _index = value),
+                  onDestinationSelected: (value) {
+                    HapticFeedback.selectionClick();
+                    setState(() => _index = value);
+                  },
                   labelType: NavigationRailLabelType.all,
                   backgroundColor: Theme.of(context).scaffoldBackgroundColor,
                   indicatorColor: Theme.of(context).colorScheme.primaryContainer,
@@ -1092,7 +1095,10 @@ class _AppShellState extends State<AppShell> {
       bottomNavigationBar: MediaQuery.sizeOf(context).width < 820
           ? NavigationBar(
               selectedIndex: _index,
-              onDestinationSelected: (value) => setState(() => _index = value),
+              onDestinationSelected: (value) {
+                HapticFeedback.selectionClick();
+                setState(() => _index = value);
+              },
               destinations: [
                 NavigationDestination(
                   icon: const Icon(Icons.dashboard_outlined),
@@ -1215,13 +1221,15 @@ class _OverviewPageState extends State<OverviewPage> {
             ),
             const SizedBox(height: 12),
             if (widget.projects.isEmpty)
-              Text(
-                _t(
+              _EmptyStateCard(
+                icon: Icons.construction_rounded,
+                title: _t(
                   context,
                   'Keine Projekte vorhanden. Erstelle eins!',
                   'No projects yet. Create one!',
                 ),
-                style: const TextStyle(color: _muted),
+                actionLabel: _t(context, 'Neues Projekt', 'New project'),
+                onAction: () => widget.onAction('Neues Projekt'),
               )
             else
               ..._projectCards(widget.projects),
@@ -1842,13 +1850,13 @@ class _InventoryPageState extends State<InventoryPage> {
         ),
         const SizedBox(height: 18),
         if (_filteredMaterials.isEmpty)
-          Text(
-            _t(
+          _EmptyStateCard(
+            icon: Icons.inventory_2_outlined,
+            title: _t(
               context,
               'Noch keine Materialien erfasst. Füge welche hinzu!',
               'No materials yet. Add some!',
             ),
-            style: const TextStyle(color: _muted),
           )
         else
           ..._filteredMaterials.map((material) {
@@ -1910,6 +1918,7 @@ class _MaterialEditorDialogState extends State<_MaterialEditorDialog> {
   late final nameController = TextEditingController();
   late final quantityController = TextEditingController();
   late final minStockController = TextEditingController();
+  late final unitPriceController = TextEditingController();
   late final unitController = TextEditingController(text: 'Stk.');
   late final locationController = TextEditingController();
   late final colorController = TextEditingController();
@@ -1926,6 +1935,7 @@ class _MaterialEditorDialogState extends State<_MaterialEditorDialog> {
     nameController.text = i?.name ?? '';
     quantityController.text = i?.quantity.toString() ?? '';
     minStockController.text = i?.minimumStock?.toString() ?? '';
+    unitPriceController.text = i?.unitPrice?.toString() ?? '';
     unitController.text = i?.unit ?? 'Stk.';
     locationController.text = i?.location ?? '';
     colorController.text = i?.color ?? '';
@@ -1940,6 +1950,7 @@ class _MaterialEditorDialogState extends State<_MaterialEditorDialog> {
     nameController.dispose();
     quantityController.dispose();
     minStockController.dispose();
+    unitPriceController.dispose();
     unitController.dispose();
     locationController.dispose();
     colorController.dispose();
@@ -1982,6 +1993,9 @@ class _MaterialEditorDialogState extends State<_MaterialEditorDialog> {
       deviceId: widget.initial?.deviceId,
       updatedAt: DateTime.now(),
       minimumStock: double.tryParse(minStockController.text.trim()),
+      unitPrice: double.tryParse(
+        unitPriceController.text.trim().replaceAll(',', '.'),
+      ),
     );
   }
 
@@ -2017,6 +2031,16 @@ class _MaterialEditorDialogState extends State<_MaterialEditorDialog> {
                 hintText: 'z. B. 2',
               ),
               keyboardType: TextInputType.number,
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: unitPriceController,
+              decoration: const InputDecoration(
+                labelText: 'Preis / Einheit (€, optional)',
+                hintText: 'z. B. 4.50',
+              ),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
             ),
             const SizedBox(height: 8),
             TextField(
@@ -2187,6 +2211,14 @@ class _ShoppingPageState extends State<ShoppingPage> {
     final store = MaterialStore();
     final list = store.shoppingList(
         projects: widget.projects, materials: widget.materials);
+    final pendingCost = list
+        .where((item) => _statusFor(item) == ShoppingItemStatus.pending)
+        .fold<double>(0.0, (sum, item) => sum + (item.estimatedCost ?? 0.0));
+    final pricedCount = list
+        .where((item) =>
+            _statusFor(item) == ShoppingItemStatus.pending &&
+            item.estimatedCost != null)
+        .length;
 
     return _PageFrame(
       children: [
@@ -2199,25 +2231,42 @@ class _ShoppingPageState extends State<ShoppingPage> {
           'Fehlmengen aus deinen Projekten, nach Material gebündelt.',
           'Shortfalls across your projects, grouped by material.',
         )),
+        if (pricedCount > 0) ...[
+          const SizedBox(height: 14),
+          _SummaryCard(
+            icon: Icons.calculate_outlined,
+            title: _t(context, 'Geschätzte Restkosten', 'Estimated remaining cost'),
+            value: '${pendingCost.toStringAsFixed(2)} €',
+            detail: _t(
+              context,
+              'Basierend auf $pricedCount Positionen mit hinterlegtem Stückpreis',
+              'Based on $pricedCount items with unit price',
+            ),
+            tint: Theme.of(context).colorScheme.primaryContainer,
+          ),
+        ],
         const SizedBox(height: 18),
         if (list.isEmpty)
-          Text(
-            _t(
+          _EmptyStateCard(
+            icon: Icons.check_circle_outline_rounded,
+            title: _t(
               context,
               'Alles da. Keine fehlenden Materialien.',
               'All stocked. No missing materials.',
             ),
-            style: const TextStyle(color: _muted),
           )
         else
           ...list.map((item) {
             final status = _statusFor(item);
+            final costSuffix = item.estimatedCost != null
+                ? ' · ~${item.estimatedCost!.toStringAsFixed(2)} €'
+                : '';
             return _ShoppingRow(
               name: item.material.name.isNotEmpty
                   ? item.material.name
                   : _t(context, 'Unbekanntes Material', 'Unknown material'),
               amount:
-                  '${item.missing.toStringAsFixed(0)} ${item.material.unit} ${_t(context, 'fehlen', 'missing')}',
+                  '${item.missing.toStringAsFixed(0)} ${item.material.unit} ${_t(context, 'fehlen', 'missing')}$costSuffix',
               status: status,
               onConfirm: () => _handleConfirm(item),
               onCancel: () => _handleCancel(item),
@@ -5219,6 +5268,59 @@ class _HeroStatPill extends StatelessWidget {
                 ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _EmptyStateCard extends StatelessWidget {
+  const _EmptyStateCard({
+    required this.icon,
+    required this.title,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        child: Column(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(icon, color: scheme.primary, size: 26),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: _muted,
+                  ),
+            ),
+            if (actionLabel != null && onAction != null) ...[
+              const SizedBox(height: 14),
+              FilledButton.tonalIcon(
+                onPressed: onAction,
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: Text(actionLabel!),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

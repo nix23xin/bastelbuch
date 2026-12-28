@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:bastelprojekt_app/project_store.dart';
 
@@ -153,6 +154,89 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
         content: Text('Stand gespeichert.'),
         behavior: SnackBarBehavior.floating,
         duration: Duration(seconds: 2),
+      ),
+    );
+  }
+
+  String _buildWorkshopMarkdown(BuildContext context) {
+    final buf = StringBuffer()..writeln('# ${_project.title}')..writeln();
+    buf.writeln('- **Status:** ${_dpStatusLabel(context, _project.status)}');
+    if (_project.category != null && _project.category!.isNotEmpty) {
+      buf.writeln('- **${_dpT(context, 'Kategorie', 'Category')}:** ${_project.category}');
+    }
+    if (_project.timeSpentHours != null) {
+      buf.writeln('- **${_dpT(context, 'Zeitaufwand', 'Time spent')}:** ${_project.timeSpentHours} h');
+    }
+    if (_project.cost != null) {
+      buf.writeln('- **${_dpT(context, 'Kosten', 'Cost')}:** ${_project.cost!.toStringAsFixed(2)} €');
+    }
+    if (_project.whereILeftOff != null && _project.whereILeftOff!.isNotEmpty) {
+      buf.writeln('- **${_dpT(context, 'Stand', 'Where I left off')}:** ${_project.whereILeftOff}');
+    }
+    buf.writeln();
+
+    if (_project.steps.isNotEmpty) {
+      buf.writeln('## ${_dpT(context, 'Arbeitsschritte', 'Steps')}');
+      for (final step in _project.steps) {
+        final mark = step.isDone ? 'x' : ' ';
+        final due = step.dueDate != null ? ' (${_dpFormatDate(step.dueDate!)})' : '';
+        buf.writeln('- [$mark] ${step.title}$due');
+      }
+      buf.writeln();
+    }
+
+    if (_project.materials.isNotEmpty) {
+      buf.writeln('## ${_dpT(context, 'Teileliste', 'Parts list')}');
+      for (final usage in _project.materials) {
+        final mat = widget.materials.where((m) => m.id == usage.materialId).firstOrNull;
+        final name = mat?.name ?? usage.materialId;
+        final unit = mat?.unit ?? '';
+        buf.writeln('- $name: ${usage.quantity} $unit'.trimRight());
+      }
+      buf.writeln();
+    }
+
+    if (_notes.isNotEmpty) {
+      buf.writeln('## ${_dpT(context, 'Notizen', 'Notes')}');
+      for (final note in _notes) {
+        buf.writeln('- ${note.content}');
+      }
+    }
+    return buf.toString().trimRight();
+  }
+
+  Future<void> _exportWorkshopGuide() async {
+    final markdown = _buildWorkshopMarkdown(context);
+    await Clipboard.setData(ClipboardData(text: markdown));
+    HapticFeedback.selectionClick();
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_dpT(context, 'Bauanleitung (Markdown)', 'Workshop guide (Markdown)')),
+        content: SizedBox(
+          width: 520,
+          child: SingleChildScrollView(
+            child: SelectableText(
+              markdown,
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(_dpT(context, 'Schließen', 'Close')),
+          ),
+          FilledButton.icon(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: markdown));
+              if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+            },
+            icon: const Icon(Icons.copy_rounded, size: 18),
+            label: Text(_dpT(context, 'Kopiert', 'Copied')),
+          ),
+        ],
       ),
     );
   }
@@ -317,6 +401,11 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
             overflow: TextOverflow.ellipsis,
           ),
           actions: [
+            IconButton(
+              icon: const Icon(Icons.description_outlined),
+              tooltip: _dpT(context, 'Bauanleitung exportieren', 'Export guide'),
+              onPressed: _exportWorkshopGuide,
+            ),
             if (widget.onEditProject != null)
               IconButton(
                 icon: const Icon(Icons.edit_outlined),
@@ -882,89 +971,131 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                     ),
                   )
                 else
-                  for (var i = 0; i < _project.steps.length; i++)
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 6),
-                      decoration: BoxDecoration(
-                        color: _project.steps[i].isDone
-                            ? _dpBlueWash.withValues(alpha: 0.45)
-                            : _dpCanvas.withValues(alpha: 0.6),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: _dpLine),
-                      ),
-                      child: ListTile(
-                        dense: true,
-                        leading: Checkbox(
-                          value: _project.steps[i].isDone,
-                          onChanged: (v) async {
-                            final steps =
-                                List<ProjectStep>.from(_project.steps);
-                            steps[i] = steps[i].copyWith(isDone: v ?? false);
-                            await _updateProject(
-                              _project.copyWith(steps: steps),
-                            );
-                          },
+                  ReorderableListView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    buildDefaultDragHandles: true,
+                    itemCount: _project.steps.length,
+                    onReorder: (oldIndex, newIndex) async {
+                      HapticFeedback.selectionClick();
+                      final steps = List<ProjectStep>.from(_project.steps);
+                      if (newIndex > oldIndex) {
+                        newIndex -= 1;
+                      }
+                      final moved = steps.removeAt(oldIndex);
+                      steps.insert(newIndex, moved);
+                      await _updateProject(_project.copyWith(steps: steps));
+                    },
+                    itemBuilder: (context, i) {
+                      final step = _project.steps[i];
+                      return Container(
+                        key: ValueKey('step_${i}_${step.title}'),
+                        margin: const EdgeInsets.only(bottom: 6),
+                        decoration: BoxDecoration(
+                          color: step.isDone
+                              ? _dpBlueWash.withValues(alpha: 0.45)
+                              : _dpCanvas.withValues(alpha: 0.6),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: _dpLine),
                         ),
-                        title: Text(
-                          _project.steps[i].title,
-                          style: TextStyle(
-                            decoration: _project.steps[i].isDone
-                                ? TextDecoration.lineThrough
-                                : null,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        subtitle: _project.steps[i].dueDate != null
-                            ? Text(
-                                'Fällig: ${_dpFormatDate(_project.steps[i].dueDate!)}',
-                                style: const TextStyle(
-                                    fontSize: 11, color: _dpMuted),
-                              )
-                            : null,
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              icon:
-                                  const Icon(Icons.calendar_today, size: 16),
-                              tooltip: 'Fälligkeitsdatum wählen',
-                              onPressed: () async {
-                                final now = DateTime.now();
-                                final picked = await showDatePicker(
-                                  context: context,
-                                  initialDate:
-                                      _project.steps[i].dueDate ?? now,
-                                  firstDate: DateTime(now.year - 5),
-                                  lastDate: DateTime(now.year + 10),
+                        child: ListTile(
+                          dense: true,
+                          leading: Checkbox(
+                            value: step.isDone,
+                            onChanged: (v) async {
+                              final checked = v ?? false;
+                              final steps =
+                                  List<ProjectStep>.from(_project.steps);
+                              steps[i] = steps[i].copyWith(isDone: checked);
+                              final allDone = steps.isNotEmpty &&
+                                  steps.every((s) => s.isDone);
+                              if (allDone && checked) {
+                                HapticFeedback.mediumImpact();
+                              } else {
+                                HapticFeedback.lightImpact();
+                              }
+                              await _updateProject(
+                                _project.copyWith(steps: steps),
+                              );
+                              if (allDone && checked && context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      _dpT(
+                                        context,
+                                        'Alle Arbeitsschritte erledigt! 🎉',
+                                        'All steps completed! 🎉',
+                                      ),
+                                    ),
+                                    behavior: SnackBarBehavior.floating,
+                                    duration: const Duration(seconds: 2),
+                                  ),
                                 );
-                                if (picked != null) {
+                              }
+                            },
+                          ),
+                          title: Text(
+                            step.title,
+                            style: TextStyle(
+                              decoration: step.isDone
+                                  ? TextDecoration.lineThrough
+                                  : null,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          subtitle: step.dueDate != null
+                              ? Text(
+                                  'Fällig: ${_dpFormatDate(step.dueDate!)}',
+                                  style: const TextStyle(
+                                      fontSize: 11, color: _dpMuted),
+                                )
+                              : null,
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon:
+                                    const Icon(Icons.calendar_today, size: 16),
+                                tooltip: 'Fälligkeitsdatum wählen',
+                                onPressed: () async {
+                                  final now = DateTime.now();
+                                  final picked = await showDatePicker(
+                                    context: context,
+                                    initialDate: step.dueDate ?? now,
+                                    firstDate: DateTime(now.year - 5),
+                                    lastDate: DateTime(now.year + 10),
+                                  );
+                                  if (picked != null) {
+                                    final steps =
+                                        List<ProjectStep>.from(_project.steps);
+                                    steps[i] =
+                                        steps[i].copyWith(dueDate: picked);
+                                    await _updateProject(
+                                      _project.copyWith(steps: steps),
+                                    );
+                                  }
+                                },
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.delete_outline,
+                                    size: 18, color: Colors.red),
+                                tooltip: 'Schritt löschen',
+                                onPressed: () async {
                                   final steps =
-                                      List<ProjectStep>.from(_project.steps);
-                                  steps[i] =
-                                      steps[i].copyWith(dueDate: picked);
+                                      List<ProjectStep>.from(_project.steps)
+                                        ..removeAt(i);
                                   await _updateProject(
                                     _project.copyWith(steps: steps),
                                   );
-                                }
-                              },
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.delete_outline,
-                                  size: 18, color: Colors.red),
-                              tooltip: 'Schritt löschen',
-                              onPressed: () async {
-                                final steps =
-                                    List<ProjectStep>.from(_project.steps)
-                                      ..removeAt(i);
-                                await _updateProject(
-                                  _project.copyWith(steps: steps),
-                                );
-                              },
-                            ),
-                          ],
+                                },
+                              ),
+                              const SizedBox(width: 24),
+                            ],
+                          ),
                         ),
-                      ),
-                    ),
+                      );
+                    },
+                  ),
                 const SizedBox(height: 10),
                 Row(
                   children: [

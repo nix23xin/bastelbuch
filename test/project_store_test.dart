@@ -1071,4 +1071,26 @@ void main() {
     expect(remoteName.contains('private_photo'), isFalse);
     expect(remoteName, equals(CloudSyncService.buildRemotePhotoName(localPath)));
   });
+
+  test('CraftMaterial unitPrice round-trips and computes ShoppingItem estimatedCost', () {
+    final material = CraftMaterial(
+      id: 'mat-price',
+      name: 'Eichenleiste',
+      quantity: 2,
+      unit: 'm',
+      location: 'Regal A',
+      unitPrice: 4.5,
+    );
+
+    final restored = CraftMaterial.fromMap(material.toMap());
+    expect(restored.unitPrice, equals(4.5));
+
+    final item = ShoppingItem(
+      material: restored,
+      needed: 5,
+      onHand: 2,
+      missing: 3,
+    );
+    expect(item.estimatedCost, closeTo(13.5, 0.001));
+  });
 }

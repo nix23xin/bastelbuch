@@ -1387,6 +1387,7 @@ class CraftMaterial {
   final String? deviceId;
   final DateTime? updatedAt;
   final double? minimumStock;
+  final double? unitPrice;
 
   CraftMaterial({
     required this.id,
@@ -1402,6 +1403,7 @@ class CraftMaterial {
     this.deviceId,
     this.updatedAt,
     this.minimumStock,
+    this.unitPrice,
   });
 
   Map<String, dynamic> toMap() {
@@ -1419,6 +1421,7 @@ class CraftMaterial {
       'deviceId': deviceId,
       'updatedAt': updatedAt?.toIso8601String(),
       if (minimumStock != null) 'minimumStock': minimumStock,
+      if (unitPrice != null) 'unitPrice': unitPrice,
     };
   }
 
@@ -1439,6 +1442,7 @@ class CraftMaterial {
           ? DateTime.tryParse(map['updatedAt'] as String)
           : null,
       minimumStock: (map['minimumStock'] as num?)?.toDouble(),
+      unitPrice: (map['unitPrice'] as num?)?.toDouble(),
     );
   }
 }
@@ -1644,6 +1648,9 @@ class ShoppingItem {
     required this.missing,
     this.status = ShoppingItemStatus.pending,
   });
+
+  double? get estimatedCost =>
+      material.unitPrice == null ? null : missing * material.unitPrice!;
 }
 
 // --- Kommentare ---
