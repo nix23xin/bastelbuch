@@ -144,6 +144,9 @@ void main() {
     ];
 
     await tester.pumpWidget(MaterialApp(
+      locale: const Locale('de'),
+      supportedLocales: const [Locale('de'), Locale('en')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       home: ShoppingPage(projects: projects, materials: materials),
     ));
 
@@ -169,6 +172,9 @@ void main() {
     ];
 
     await tester.pumpWidget(MaterialApp(
+      locale: const Locale('de'),
+      supportedLocales: const [Locale('de'), Locale('en')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       home: ShoppingPage(projects: projects, materials: materials),
     ));
 
@@ -187,6 +193,9 @@ void main() {
     ];
 
     await tester.pumpWidget(MaterialApp(
+      locale: const Locale('de'),
+      supportedLocales: const [Locale('de'), Locale('en')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       home: ShoppingPage(projects: projects, materials: []),
     ));
 
@@ -647,5 +656,40 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Mini Lampe'), findsOneWidget);
+  });
+
+  testWidgets('SettingsPage übersetzt auf Englisch und bietet Konto-Löschung',
+      (WidgetTester tester) async {
+    var deleted = false;
+    final store = ProjectStore();
+
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('en'),
+      supportedLocales: const [Locale('de'), Locale('en')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      home: Scaffold(
+        body: SettingsPage(
+          store: store,
+          onDeleteAccount: () async {
+            deleted = true;
+          },
+        ),
+      ),
+    ));
+
+    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('Appearance'), findsOneWidget);
+    expect(find.text('Language'), findsOneWidget);
+    expect(find.text('Delete account & all data'), findsOneWidget);
+
+    await tester.scrollUntilVisible(find.text('Delete'), 200);
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Delete account & all data?'), findsOneWidget);
+    await tester.tap(find.text('Delete permanently'));
+    await tester.pumpAndSettle();
+
+    expect(deleted, isTrue);
   });
 }

@@ -1245,6 +1245,34 @@ class ProjectStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> deleteAccountAndLocalData() async {
+    final uid = _cloudSync.currentUserId;
+    if (uid != null) {
+      await _cloudSync.deleteAccountData(userId: uid);
+    }
+    final prefs = await _localPrefs;
+    for (final key in [
+      _localKey,
+      'materials_v1',
+      'templates_v1',
+      _commentsKey,
+      _notesKey,
+      _changeJournalKey,
+      _shoppingStatusKey,
+      _overviewLayoutKey,
+      _recoveryKeyKey,
+      _syncServiceKey,
+    ]) {
+      await prefs.remove(key);
+    }
+    recoveryKey = '';
+    useCloudSync = false;
+    _changeHistory.clear();
+    _overviewLayout = const OverviewLayoutConfig();
+    await SecureKeyVault.writeRecoveryKey('');
+    notifyListeners();
+  }
+
   /// Lädt gespeicherte Konfiguration (Wiederherstellungsschlüssel,
   /// Sync-Einstellung, Erscheinungsbild, Sprache, Benachrichtigungen)
   /// und wendet sie auf den Store an.
@@ -2113,6 +2141,31 @@ class CloudSyncService {
   User? get currentUser {
     if (!isConfigured) return null;
     return _supabase.auth.currentUser;
+  }
+
+  /// Löscht Cloud-Daten und das eigene Nutzerkonto (via `delete_user` RPC)
+  /// und meldet den Nutzer ab.
+  Future<bool> deleteAccountData({required String userId}) async {
+    if (!isConfigured) return false;
+    var ok = true;
+    try {
+      await _supabase.from(_projectPermTable).delete().eq('owner_id', userId);
+      await _supabase.from(_materialPermTable).delete().eq('owner_id', userId);
+      await _supabase.from(_projectsTable).delete().eq('owner_id', userId);
+      await _supabase.from(_materialsTable).delete().eq('owner_id', userId);
+      await _supabase.from(_templatesTable).delete().eq('owner_id', userId);
+    } catch (_) {
+      ok = false;
+    }
+    try {
+      await _supabase.rpc('delete_user');
+    } catch (_) {
+      ok = false;
+    }
+    _projectRolesCache.clear();
+    _materialRolesCache.clear();
+    await signOut();
+    return ok;
   }
 
   /// Die ID des aktuell angemeldeten Nutzers (oder `null`, wenn niemand

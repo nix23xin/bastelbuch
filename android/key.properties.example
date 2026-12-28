@@ -1,0 +1,5 @@
+# Copy to android/key.properties for signed Android release builds (never commit key.properties or *.jks)
+storePassword=your-store-password
+keyPassword=your-key-password
+keyAlias=upload
+storeFile=upload-keystore.jks

@@ -13,6 +13,24 @@ const _dpLine = Color(0xFFD8E1E1);
 const _dpThread = Color(0xFFD2A94F);
 const _dpMuted = Color(0xFF64777D);
 
+String _dpT(BuildContext context, String de, String en) {
+  final code = Localizations.maybeLocaleOf(context)?.languageCode ?? 'de';
+  return code == 'en' ? en : de;
+}
+
+String _dpStatusLabel(BuildContext context, ProjectStatus status) {
+  switch (status) {
+    case ProjectStatus.planned:
+      return _dpT(context, 'Geplant', 'Planned');
+    case ProjectStatus.inWork:
+      return _dpT(context, 'In Arbeit', 'In progress');
+    case ProjectStatus.paused:
+      return _dpT(context, 'Pausiert', 'Paused');
+    case ProjectStatus.completed:
+      return _dpT(context, 'Abgeschlossen', 'Completed');
+  }
+}
+
 String _dpFormatDate(DateTime d) =>
     '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}.${d.year}';
 
@@ -323,15 +341,18 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
               tabs: [
                 Tab(
                   icon: const Icon(Icons.layers_outlined, size: 18),
-                  text: 'Übersicht ($doneSteps/$totalSteps)',
+                  text:
+                      '${_dpT(context, 'Übersicht', 'Overview')} ($doneSteps/$totalSteps)',
                 ),
                 Tab(
                   icon: const Icon(Icons.sticky_note_2_outlined, size: 18),
-                  text: 'Notizen (${_notes.length})',
+                  text:
+                      '${_dpT(context, 'Notizen', 'Notes')} (${_notes.length})',
                 ),
                 Tab(
                   icon: const Icon(Icons.chat_bubble_outline, size: 18),
-                  text: 'Anmerkungen (${_comments.length})',
+                  text:
+                      '${_dpT(context, 'Anmerkungen', 'Comments')} (${_comments.length})',
                 ),
                 Tab(
                   icon: const Icon(Icons.timeline_rounded, size: 18),
@@ -448,7 +469,10 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                                           size: 14, color: Colors.white),
                                       const SizedBox(width: 5),
                                       Text(
-                                        _project.status.label,
+                                        _dpStatusLabel(
+                                          context,
+                                          _project.status,
+                                        ),
                                         style: const TextStyle(
                                           color: Colors.white,
                                           fontWeight: FontWeight.w700,
@@ -618,7 +642,11 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Wo ich aufgehört habe',
+                        _dpT(
+                          context,
+                          'Wo ich aufgehört habe',
+                          'Where I left off',
+                        ),
                         style: Theme.of(context).textTheme.titleMedium?.copyWith(
                               color: scheme.primary,
                               fontWeight: FontWeight.w700,
@@ -628,7 +656,7 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                     TextButton.icon(
                       onPressed: _saveWhereILeftOff,
                       icon: const Icon(Icons.save_outlined, size: 16),
-                      label: const Text('Speichern'),
+                      label: Text(_dpT(context, 'Speichern', 'Save')),
                     ),
                   ],
                 ),
@@ -666,7 +694,7 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                         Icon(Icons.timer_outlined, color: scheme.primary),
                         const SizedBox(width: 8),
                         Text(
-                          'Session-Timer',
+                          _dpT(context, 'Session-Timer', 'Session timer'),
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                       ],
@@ -720,7 +748,7 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Zähler',
+                            _dpT(context, 'Zähler', 'Counter'),
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
                         ),
@@ -839,7 +867,7 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                     const Icon(Icons.checklist_rounded, color: _dpBlue),
                     const SizedBox(width: 8),
                     Text(
-                      'Arbeitsschritte',
+                      _dpT(context, 'Arbeitsschritte', 'Steps'),
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                   ],

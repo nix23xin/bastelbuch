@@ -1,4 +1,4 @@
-package com.example.bastelprojekt_app
+package io.github.nix23xin.bastelbuch
 
 import io.flutter.embedding.android.FlutterActivity
 

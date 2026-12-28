@@ -113,3 +113,28 @@ create policy "material_permissions_member_read" on public.material_permissions
     user_id = auth.uid()::text
     or user_id = (auth.jwt() ->> 'email')
   );
+
+-- 10. Selbstständige Konto-Löschung (Store-Pflicht für App Store & Play Store)
+create or replace function public.delete_user()
+returns void
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+declare
+  uid uuid := auth.uid();
+begin
+  if uid is null then
+    raise exception 'Not authenticated';
+  end if;
+  delete from public.project_permissions where owner_id = uid or user_id = uid::text;
+  delete from public.material_permissions where owner_id = uid or user_id = uid::text;
+  delete from public.projects where owner_id = uid;
+  delete from public.materials where owner_id = uid;
+  delete from public.templates where owner_id = uid;
+  delete from auth.users where id = uid;
+end;
+$$;
+
+revoke all on function public.delete_user() from public;
+grant execute on function public.delete_user() to authenticated;

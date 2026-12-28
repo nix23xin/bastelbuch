@@ -1005,4 +1005,25 @@ void main() {
     expect(RecoveryCryptoHelper.decryptText(c1, 'secret-key'), 'hello world');
     expect(RecoveryCryptoHelper.decryptText(c2, 'secret-key'), 'hello world');
   });
+
+  test('ProjectStore deleteAccountAndLocalData clears all stored data and key', () async {
+    final store = ProjectStore(useCloudSync: true);
+    await store.setRecoveryKey('KEY-TO-DELETE');
+    await store.saveProjects([
+      CraftProject(
+        id: 'p1',
+        title: 'Regal',
+        status: ProjectStatus.planned,
+        steps: const [],
+      ),
+    ]);
+    await store.saveShoppingStatus('m1', ShoppingItemStatus.confirmed);
+
+    await store.deleteAccountAndLocalData();
+
+    expect(store.getRecoveryKey(), isEmpty);
+    expect(store.syncEnabled, isFalse);
+    expect(await store.loadProjects(), isEmpty);
+    expect(await store.loadShoppingStatuses(), isEmpty);
+  });
 }

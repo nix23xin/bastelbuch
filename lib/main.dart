@@ -483,6 +483,7 @@ class _AppShellState extends State<AppShell> {
           notificationService: _notificationService,
           onSyncNow: _syncNow,
           onImportBackup: _importBackup,
+          onDeleteAccount: _deleteAccountAndData,
           onReencryptWithNewKey: _reencryptAllData,
         );
       default:
@@ -762,6 +763,30 @@ class _AppShellState extends State<AppShell> {
     });
   }
 
+  Future<void> _deleteAccountAndData() async {
+    await widget.store.deleteAccountAndLocalData();
+    _syncRecoveryKey();
+    if (!mounted) return;
+    setState(() {
+      _projects = [];
+      _materials = [];
+      _templates = [];
+      _shoppingStatuses = {};
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          _t(
+            context,
+            'Konto und alle lokalen Daten wurden gelöscht.',
+            'Account and all local data deleted.',
+          ),
+        ),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
   void _deleteTemplate(String id) {
     setState(() {
       _templates.removeWhere((t) => t.id == id);
@@ -879,36 +904,36 @@ class _AppShellState extends State<AppShell> {
                   labelType: NavigationRailLabelType.all,
                   backgroundColor: Theme.of(context).scaffoldBackgroundColor,
                   indicatorColor: Theme.of(context).colorScheme.primaryContainer,
-                  destinations: const [
+                  destinations: [
                     NavigationRailDestination(
-                      icon: Icon(Icons.dashboard_outlined),
-                      selectedIcon: Icon(Icons.dashboard_rounded),
-                      label: Text('Übersicht'),
+                      icon: const Icon(Icons.dashboard_outlined),
+                      selectedIcon: const Icon(Icons.dashboard_rounded),
+                      label: Text(_t(context, 'Übersicht', 'Overview')),
                     ),
                     NavigationRailDestination(
-                      icon: Icon(Icons.folder_outlined),
-                      selectedIcon: Icon(Icons.folder_rounded),
-                      label: Text('Projekte'),
+                      icon: const Icon(Icons.folder_outlined),
+                      selectedIcon: const Icon(Icons.folder_rounded),
+                      label: Text(_t(context, 'Projekte', 'Projects')),
                     ),
                     NavigationRailDestination(
-                      icon: Icon(Icons.inventory_2_outlined),
-                      selectedIcon: Icon(Icons.inventory_2_rounded),
-                      label: Text('Vorrat'),
+                      icon: const Icon(Icons.inventory_2_outlined),
+                      selectedIcon: const Icon(Icons.inventory_2_rounded),
+                      label: Text(_t(context, 'Vorrat', 'Inventory')),
                     ),
                     NavigationRailDestination(
-                      icon: Icon(Icons.shopping_basket_outlined),
-                      selectedIcon: Icon(Icons.shopping_basket_rounded),
-                      label: Text('Einkauf'),
+                      icon: const Icon(Icons.shopping_basket_outlined),
+                      selectedIcon: const Icon(Icons.shopping_basket_rounded),
+                      label: Text(_t(context, 'Einkauf', 'Shopping')),
                     ),
                     NavigationRailDestination(
-                      icon: Icon(Icons.description_outlined),
-                      selectedIcon: Icon(Icons.description_rounded),
-                      label: Text('Vorlagen'),
+                      icon: const Icon(Icons.description_outlined),
+                      selectedIcon: const Icon(Icons.description_rounded),
+                      label: Text(_t(context, 'Vorlagen', 'Templates')),
                     ),
                     NavigationRailDestination(
-                      icon: Icon(Icons.tune_rounded),
-                      selectedIcon: Icon(Icons.tune_rounded),
-                      label: Text('Einstellungen'),
+                      icon: const Icon(Icons.tune_rounded),
+                      selectedIcon: const Icon(Icons.tune_rounded),
+                      label: Text(_t(context, 'Einstellungen', 'Settings')),
                     ),
                   ],
                 ),
@@ -925,36 +950,36 @@ class _AppShellState extends State<AppShell> {
           ? NavigationBar(
               selectedIndex: _index,
               onDestinationSelected: (value) => setState(() => _index = value),
-              destinations: const [
+              destinations: [
                 NavigationDestination(
-                  icon: Icon(Icons.dashboard_outlined),
-                  selectedIcon: Icon(Icons.dashboard_rounded),
-                  label: 'Übersicht',
+                  icon: const Icon(Icons.dashboard_outlined),
+                  selectedIcon: const Icon(Icons.dashboard_rounded),
+                  label: _t(context, 'Übersicht', 'Overview'),
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.folder_outlined),
-                  selectedIcon: Icon(Icons.folder_rounded),
-                  label: 'Projekte',
+                  icon: const Icon(Icons.folder_outlined),
+                  selectedIcon: const Icon(Icons.folder_rounded),
+                  label: _t(context, 'Projekte', 'Projects'),
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.inventory_2_outlined),
-                  selectedIcon: Icon(Icons.inventory_2_rounded),
-                  label: 'Vorrat',
+                  icon: const Icon(Icons.inventory_2_outlined),
+                  selectedIcon: const Icon(Icons.inventory_2_rounded),
+                  label: _t(context, 'Vorrat', 'Inventory'),
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.shopping_basket_outlined),
-                  selectedIcon: Icon(Icons.shopping_basket_rounded),
-                  label: 'Einkauf',
+                  icon: const Icon(Icons.shopping_basket_outlined),
+                  selectedIcon: const Icon(Icons.shopping_basket_rounded),
+                  label: _t(context, 'Einkauf', 'Shopping'),
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.description_outlined),
-                  selectedIcon: Icon(Icons.description_rounded),
-                  label: 'Vorlagen',
+                  icon: const Icon(Icons.description_outlined),
+                  selectedIcon: const Icon(Icons.description_rounded),
+                  label: _t(context, 'Vorlagen', 'Templates'),
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.tune_rounded),
-                  selectedIcon: Icon(Icons.tune_rounded),
-                  label: 'Mehr',
+                  icon: const Icon(Icons.tune_rounded),
+                  selectedIcon: const Icon(Icons.tune_rounded),
+                  label: _t(context, 'Mehr', 'More'),
                 ),
               ],
             )
@@ -1571,39 +1596,48 @@ class _InventoryPageState extends State<InventoryPage> {
           children: [
             Expanded(
               child: Text(
-                'Materialvorrat',
+                _t(context, 'Materialvorrat', 'Material inventory'),
                 style: Theme.of(context).textTheme.headlineMedium,
               ),
             ),
             OutlinedButton.icon(
               onPressed: _showAddMaterialDialog,
               icon: const Icon(Icons.add_rounded),
-              label: const Text('Material hinzufügen'),
+              label: Text(_t(context, 'Material hinzufügen', 'Add material')),
             ),
           ],
         ),
         const SizedBox(height: 6),
         DropdownButtonFormField<String?>(
           initialValue: _categoryFilter,
-          decoration: const InputDecoration(
-            labelText: 'Nach Kategorie filtern',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: _t(context, 'Nach Kategorie filtern', 'Filter by category'),
+            border: const OutlineInputBorder(),
           ),
-          items: const [
-            'Allgemein',
-            'Holz',
-            'Nähen',
-            'Werkstatt',
-            'Elektronik',
-          ].map((c) => DropdownMenuItem(value: c, child: Text(c))).toList()
-            ..insert(0, const DropdownMenuItem(value: null, child: Text('Alle'))),
+          items: [
+            DropdownMenuItem<String?>(
+              value: null,
+              child: Text(_t(context, 'Alle', 'All')),
+            ),
+            ...const [
+              'Allgemein',
+              'Holz',
+              'Nähen',
+              'Werkstatt',
+              'Elektronik',
+            ].map((c) => DropdownMenuItem<String?>(value: c, child: Text(c))),
+          ],
           onChanged: (v) => setState(() => _categoryFilter = v),
         ),
         const SizedBox(height: 18),
         if (_filteredMaterials.isEmpty)
-          const Text(
-            'Noch keine Materialien erfasst. Füge welche hinzu!',
-            style: TextStyle(color: _muted),
+          Text(
+            _t(
+              context,
+              'Noch keine Materialien erfasst. Füge welche hinzu!',
+              'No materials yet. Add some!',
+            ),
+            style: const TextStyle(color: _muted),
           )
         else
           ..._filteredMaterials.map((material) {
@@ -1946,15 +1980,23 @@ class _ShoppingPageState extends State<ShoppingPage> {
     return _PageFrame(
       children: [
         const SizedBox(height: 10),
-        Text('Einkaufsliste',
+        Text(_t(context, 'Einkaufsliste', 'Shopping list'),
             style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 6),
-        const Text('Fehlmengen aus deinen Projekten, nach Material gebündelt.'),
+        Text(_t(
+          context,
+          'Fehlmengen aus deinen Projekten, nach Material gebündelt.',
+          'Shortfalls across your projects, grouped by material.',
+        )),
         const SizedBox(height: 18),
         if (list.isEmpty)
-          const Text(
-            'Alles da. Keine fehlenden Materialien.',
-            style: TextStyle(color: _muted),
+          Text(
+            _t(
+              context,
+              'Alles da. Keine fehlenden Materialien.',
+              'All stocked. No missing materials.',
+            ),
+            style: const TextStyle(color: _muted),
           )
         else
           ...list.map((item) {
@@ -1962,9 +2004,9 @@ class _ShoppingPageState extends State<ShoppingPage> {
             return _ShoppingRow(
               name: item.material.name.isNotEmpty
                   ? item.material.name
-                  : 'Unbekanntes Material',
+                  : _t(context, 'Unbekanntes Material', 'Unknown material'),
               amount:
-                  '${item.missing.toStringAsFixed(0)} ${item.material.unit} fehlen',
+                  '${item.missing.toStringAsFixed(0)} ${item.material.unit} ${_t(context, 'fehlen', 'missing')}',
               status: status,
               onConfirm: () => _handleConfirm(item),
               onCancel: () => _handleCancel(item),
@@ -2484,6 +2526,7 @@ class SettingsPage extends StatefulWidget {
     this.notificationService,
     this.onSyncNow,
     this.onImportBackup,
+    this.onDeleteAccount,
     this.onReencryptWithNewKey,
     super.key,
   });
@@ -2495,6 +2538,7 @@ class SettingsPage extends StatefulWidget {
   final NotificationService? notificationService;
   final Future<void> Function()? onSyncNow;
   final Future<void> Function(BackupBundle bundle)? onImportBackup;
+  final Future<void> Function()? onDeleteAccount;
   final Future<void> Function(String newKey)? onReencryptWithNewKey;
 
   @override
@@ -2660,16 +2704,22 @@ class _SettingsPageState extends State<SettingsPage> {
     return _PageFrame(
       children: [
         const SizedBox(height: 10),
-        Text('Einstellungen', style: Theme.of(context).textTheme.headlineMedium),
+        Text(
+          _t(context, 'Einstellungen', 'Settings'),
+          style: Theme.of(context).textTheme.headlineMedium,
+        ),
         const SizedBox(height: 16),
         DropdownButtonFormField<ThemeMode>(
-          decoration: const InputDecoration(
-            labelText: 'Erscheinungsbild',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: _t(context, 'Erscheinungsbild', 'Appearance'),
+            border: const OutlineInputBorder(),
           ),
           initialValue: theme,
           items: ThemeMode.values
-              .map((m) => DropdownMenuItem(value: m, child: Text(_themeLabel(m))))
+              .map((m) => DropdownMenuItem(
+                    value: m,
+                    child: Text(_themeLabel(context, m)),
+                  ))
               .toList(),
           onChanged: (m) async {
             if (m == null) return;
@@ -2686,9 +2736,9 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
-          decoration: const InputDecoration(
-            labelText: 'Sprache',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: _t(context, 'Sprache', 'Language'),
+            border: const OutlineInputBorder(),
           ),
           initialValue: language,
           items: const [
@@ -2737,10 +2787,18 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
         const SizedBox(height: 8),
         SwitchListTile(
-          title: const Text('Cloud-Synchronisation'),
+          title: Text(_t(context, 'Cloud-Synchronisation', 'Cloud sync')),
           subtitle: Text(sync
-              ? 'Aktiv (Supabase) – Projekte werden synchronisiert.'
-              : 'Aus – lokale Speicherung nur.'),
+              ? _t(
+                  context,
+                  'Aktiv (Supabase) – Projekte werden synchronisiert.',
+                  'Active (Supabase) – projects are synchronized.',
+                )
+              : _t(
+                  context,
+                  'Aus – lokale Speicherung nur.',
+                  'Off – local storage only.',
+                )),
           value: sync,
           onChanged: (enabled) async {
             await widget.store.setSyncEnabled(enabled);
@@ -3029,13 +3087,81 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         ),
         const SizedBox(height: 8),
+        if (widget.onDeleteAccount != null)
+          Card(
+            child: ListTile(
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              leading: const Icon(Icons.delete_forever_outlined, color: Colors.red),
+              title: Text(
+                _t(
+                  context,
+                  'Konto & alle Daten löschen',
+                  'Delete account & all data',
+                ),
+                style: Theme.of(context)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(color: Colors.red),
+              ),
+              subtitle: Text(
+                _t(
+                  context,
+                  'Entfernt Cloud-Konto (falls angemeldet) und alle lokalen Daten unwiderruflich.',
+                  'Permanently deletes your cloud account (if signed in) and all local data.',
+                ),
+              ),
+              trailing: TextButton(
+                onPressed: _confirmDeleteAccount,
+                child: Text(
+                  _t(context, 'Löschen', 'Delete'),
+                  style: const TextStyle(color: Colors.red),
+                ),
+              ),
+            ),
+          ),
+        const SizedBox(height: 8),
         _SettingRow(
           icon: Icons.info_outline_rounded,
-          title: 'Info',
+          title: _t(context, 'Info', 'About'),
           detail: 'Bastelbuch · Version 0.1.0 · $languageLabel',
         ),
       ],
     );
+  }
+
+  Future<void> _confirmDeleteAccount() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text(_t(
+          context,
+          'Konto & alle Daten löschen?',
+          'Delete account & all data?',
+        )),
+        content: Text(_t(
+          context,
+          'Alle Projekte, Materialien, Vorlagen, der Wiederherstellungsschlüssel '
+              'und (falls angemeldet) dein Supabase-Konto werden dauerhaft gelöscht.',
+          'All projects, materials, templates, your recovery key, and (if signed in) '
+              'your Supabase account will be permanently deleted.',
+        )),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(_t(context, 'Abbrechen', 'Cancel')),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(_t(context, 'Endgültig löschen', 'Delete permanently')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await widget.onDeleteAccount?.call();
+    }
   }
 
   Future<void> _exportBackup() async {
@@ -3109,14 +3235,14 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
-  static String _themeLabel(ThemeMode mode) {
+  static String _themeLabel(BuildContext context, ThemeMode mode) {
     switch (mode) {
       case ThemeMode.system:
-        return 'Systemweit';
+        return _t(context, 'Systemweit', 'System');
       case ThemeMode.light:
-        return 'Hell';
+        return _t(context, 'Hell', 'Light');
       case ThemeMode.dark:
-        return 'Dunkel';
+        return _t(context, 'Dunkel', 'Dark');
     }
   }
 }
@@ -4439,7 +4565,7 @@ class _StockRow extends StatelessWidget {
                 Text('${material.quantity} ${material.unit}',
                     style: Theme.of(context).textTheme.titleMedium),
                 Text(
-                  '${(material.quantity - reserved).clamp(0, double.infinity).toStringAsFixed(0)} ${material.unit} verfügbar',
+                  '${(material.quantity - reserved).clamp(0, double.infinity).toStringAsFixed(0)} ${material.unit} ${_t(context, 'verfügbar', 'available')}',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
