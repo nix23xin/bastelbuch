@@ -2893,8 +2893,8 @@ class _SettingsPageState extends State<SettingsPage> {
                   )
                 : _t(
                     context,
-                    'Anmeldung fehlgeschlagen.',
-                    'Sign-in failed.',
+                    'Anmeldung fehlgeschlagen${_sync.lastAuthError != null ? ': ${_sync.lastAuthError}' : '.'}',
+                    'Sign-in failed${_sync.lastAuthError != null ? ': ${_sync.lastAuthError}' : '.'}',
                   ),
           ),
           behavior: SnackBarBehavior.floating,
@@ -2920,7 +2920,11 @@ class _SettingsPageState extends State<SettingsPage> {
           content: Text(
             _isSignedIn
                 ? _t(context, 'Erfolgreich angemeldet.', 'Signed in successfully.')
-                : _t(context, 'Ungültiger oder abgelaufener Code.', 'Invalid or expired code.'),
+                : _t(
+                    context,
+                    'Ungültiger oder abgelaufener Code${_sync.lastAuthError != null ? ': ${_sync.lastAuthError}' : '.'}',
+                    'Invalid or expired code${_sync.lastAuthError != null ? ': ${_sync.lastAuthError}' : '.'}',
+                  ),
           ),
           behavior: SnackBarBehavior.floating,
         ),
@@ -3131,7 +3135,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     const Icon(Icons.share_outlined, color: _blue),
                     const SizedBox(width: 8),
                     Text(
-                      'Freigaben & Berechtigungen',
+                      _t(context, 'Cloud-Konto & Freigaben', 'Cloud account & sharing'),
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                   ],

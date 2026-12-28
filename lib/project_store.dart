@@ -2174,15 +2174,25 @@ class CloudSyncService {
 
   // ── Supabase Auth (Magic Link) ────────────────────────────────────
 
+  String? lastAuthError;
+
   /// Sendet einen Magic Link / 6-stelligen OTP-Code an `email`.
   /// Gibt `true` zurück, wenn die E-Mail versandt wurde (oder `false`, wenn
   /// Cloud nicht konfiguriert / Fehler).
   Future<bool> signInWithMagicLink(String email) async {
-    if (!isConfigured) return false;
+    lastAuthError = null;
+    if (!isConfigured) {
+      lastAuthError = 'Supabase ist nicht konfiguriert.';
+      return false;
+    }
     try {
-      await _supabase.auth.signInWithOtp(email: email);
+      await _supabase.auth.signInWithOtp(email: email.trim());
       return true;
-    } catch (_) {
+    } on AuthException catch (e) {
+      lastAuthError = e.message;
+      return false;
+    } catch (e) {
+      lastAuthError = e.toString();
       return false;
     }
   }
@@ -2190,7 +2200,11 @@ class CloudSyncService {
   /// Bestätigt den per E-Mail erhaltenen OTP-Code und stellt eine echte
   /// authentifizierte Supabase-Session her (`currentUser != null`).
   Future<bool> verifyEmailOtp(String email, String token) async {
-    if (!isConfigured) return false;
+    lastAuthError = null;
+    if (!isConfigured) {
+      lastAuthError = 'Supabase ist nicht konfiguriert.';
+      return false;
+    }
     try {
       final res = await _supabase.auth.verifyOTP(
         type: OtpType.email,
@@ -2198,7 +2212,11 @@ class CloudSyncService {
         token: token.trim(),
       );
       return res.user != null || _supabase.auth.currentUser != null;
-    } catch (_) {
+    } on AuthException catch (e) {
+      lastAuthError = e.message;
+      return false;
+    } catch (e) {
+      lastAuthError = e.toString();
       return false;
     }
   }
