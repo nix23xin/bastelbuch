@@ -63,6 +63,16 @@ alter table public.templates enable row level security;
 alter table public.project_permissions enable row level security;
 alter table public.material_permissions enable row level security;
 
+-- 4b. DML-Rechte für angemeldete Nutzer & Service Role setzen (ohne anon!)
+grant usage on schema public to authenticated, service_role;
+grant select, insert, update, delete on table
+  public.projects,
+  public.materials,
+  public.templates,
+  public.project_permissions,
+  public.material_permissions
+to authenticated, service_role;
+
 -- 5. RLS-Policies für `projects`
 drop policy if exists "projects_owner_all" on public.projects;
 create policy "projects_owner_all" on public.projects
