@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:bastelprojekt_app/pro_features.dart';
 import 'package:bastelprojekt_app/project_store.dart';
 
 const _dpInk = Color(0xFF111827);
@@ -545,6 +546,72 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
             style: const TextStyle(fontWeight: FontWeight.w900),
           ),
           actions: [
+            IconButton(
+              icon: const Icon(Icons.mic_none_rounded),
+              tooltip: _dpT(context, 'Smart-Eingabe / Diktat', 'Smart input'),
+              onPressed: () async {
+                final parsed = await showDialog<SmartParseResult>(
+                  context: context,
+                  builder: (_) => const SmartQuickCaptureDialog(),
+                );
+                if (parsed == null || parsed.isEmpty || !mounted) return;
+                final newSteps = [
+                  ..._project.steps,
+                  ...parsed.doneSteps
+                      .map((t) => ProjectStep(title: t, isDone: true)),
+                  ...parsed.openSteps
+                      .map((t) => ProjectStep(title: t, isDone: false)),
+                ];
+                await _updateProject(_project.copyWith(steps: newSteps));
+                for (final n in parsed.notes) {
+                  await widget.store.saveNote(
+                    _project.id,
+                    ProjectNote(
+                      id: 'sn-${DateTime.now().microsecondsSinceEpoch}',
+                      projectId: _project.id,
+                      content: n,
+                      createdAt: DateTime.now(),
+                    ),
+                  );
+                }
+                await _loadActivity();
+              },
+            ),
+            IconButton(
+              icon: const Icon(Icons.picture_as_pdf_outlined),
+              tooltip: _dpT(
+                context,
+                'Baubericht (PDF/HTML) exportieren',
+                'Export build report',
+              ),
+              onPressed: () async {
+                try {
+                  final file = await BuildReportExporter.saveReportFile(
+                    project: _project,
+                    materials: widget.materials,
+                    notes: _notes,
+                  );
+                  await Clipboard.setData(ClipboardData(text: file.path));
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        'Baubericht gespeichert (Pfad kopiert): ${file.path}',
+                      ),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                } catch (e) {
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Export fehlgeschlagen: $e'),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                }
+              },
+            ),
             IconButton(
               icon: const Icon(Icons.share_outlined),
               tooltip: _dpT(context, 'Mit Projekt-Code teilen', 'Share with project code'),

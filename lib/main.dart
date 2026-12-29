@@ -11,6 +11,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:bastelprojekt_app/github_importer.dart';
 import 'package:bastelprojekt_app/notification_service.dart';
+import 'package:bastelprojekt_app/pro_features.dart';
 import 'package:bastelprojekt_app/project_detail_page.dart';
 import 'package:bastelprojekt_app/project_store.dart';
 
@@ -1637,6 +1638,101 @@ class _OverviewPageState extends State<OverviewPage> {
                 );
               },
             ),
+            const SizedBox(height: 14),
+            Builder(
+              builder: (context) {
+                final active = widget.projects
+                    .where((p) => p.status == ProjectStatus.inWork)
+                    .firstOrNull;
+                final lowCount = lowStockMaterials(widget.materials).length;
+                return ProWorkbenchBanner(
+                  activeProject: active,
+                  lowStockCount: lowCount,
+                  onIncrementCounter: active == null
+                      ? null
+                      : () async {
+                          HapticFeedback.lightImpact();
+                          await widget.onMaterialAssigned(
+                            active.copyWith(
+                              counterValue: active.counterValue + 1,
+                              updatedAt: DateTime.now(),
+                            ),
+                          );
+                        },
+                  onOpenActiveProject: active == null
+                      ? null
+                      : widget.onOpenProjects,
+                  onOpenCutList: () {
+                    showDialog<void>(
+                      context: context,
+                      builder: (_) => const CutListCalculatorDialog(),
+                    );
+                  },
+                  onOpenQrLabels: () {
+                    showDialog<void>(
+                      context: context,
+                      builder: (_) =>
+                          StorageQrLabelsDialog(materials: widget.materials),
+                    );
+                  },
+                  onOpenSmartCapture: () async {
+                    final parsed = await showDialog<SmartParseResult>(
+                      context: context,
+                      builder: (_) => const SmartQuickCaptureDialog(),
+                    );
+                    if (parsed == null || parsed.isEmpty || !mounted) return;
+                    final target = active ?? widget.projects.firstOrNull;
+                    if (target != null) {
+                      final newSteps = [
+                        ...target.steps,
+                        ...parsed.doneSteps.map(
+                          (t) => ProjectStep(title: t, isDone: true),
+                        ),
+                        ...parsed.openSteps.map(
+                          (t) => ProjectStep(title: t, isDone: false),
+                        ),
+                      ];
+                      await widget.onMaterialAssigned(
+                        target.copyWith(
+                          steps: newSteps,
+                          updatedAt: DateTime.now(),
+                        ),
+                      );
+                      if (parsed.notes.isNotEmpty) {
+                        await widget.store.saveNote(
+                          target.id,
+                          ProjectNote(
+                            id: 'smart-${DateTime.now().millisecondsSinceEpoch}',
+                            projectId: target.id,
+                            content: parsed.notes.join('\n'),
+                            createdAt: DateTime.now(),
+                          ),
+                        );
+                      }
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'In „${target.title}“ übernommen (${parsed.doneSteps.length + parsed.openSteps.length} Schritte, ${parsed.notes.length} Notizen).',
+                            ),
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      }
+                    } else if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Erstelle zuerst ein Projekt, um erkannte Schritte direkt zuzuordnen.',
+                          ),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    }
+                  },
+                );
+              },
+            ),
             const SizedBox(height: 22),
           ],
         );
@@ -1699,6 +1795,8 @@ class _OverviewPageState extends State<OverviewPage> {
                 ),
                 tint: const Color(0xFFC6FFC6),
               ),
+              const SizedBox(height: 12),
+              WorkbenchBudgetCard(projects: widget.projects),
               const SizedBox(height: 12),
             ],
             LayoutBuilder(
