@@ -2136,8 +2136,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
   Widget build(BuildContext context) {
     final filtered = _filteredProjects;
     final tags = _allTags;
-    final showTags =
-        tags.isNotEmpty && (_tagsHovered || _tagsPinned || _tagFilter != null);
+    final showTags = tags.isNotEmpty && (_tagsHovered || _tagsPinned);
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final borderStrong =
@@ -2450,8 +2449,12 @@ class _ProjectsPageState extends State<ProjectsPage> {
                                               width: 1.8,
                                             ),
                                             onSelected: (selected) => setState(
-                                              () => _tagFilter =
-                                                  selected ? tag : null,
+                                              () {
+                                                _tagFilter =
+                                                    selected ? tag : null;
+                                                _tagsPinned = false;
+                                                _tagsHovered = false;
+                                              },
                                             ),
                                           );
                                         },

@@ -113,6 +113,9 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
   final _commentsScroll = ScrollController();
   final _timelineScroll = ScrollController();
 
+  bool _tagsHovered = false;
+  bool _tagsPinned = false;
+
   @override
   void initState() {
     super.initState();
@@ -526,7 +529,6 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
   Widget build(BuildContext context) {
     final doneSteps = _project.steps.where((s) => s.isDone).length;
     final totalSteps = _project.steps.length;
-    final percent = (_project.progress * 100).round();
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final borderStrong =
@@ -632,20 +634,12 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
             ),
           ),
         ),
-        body: Column(
+        body: TabBarView(
           children: [
-            // Kompakter Stitch-Hero-Kopf über allen Tabs
-            _buildHeroBanner(context, percent, doneSteps, totalSteps),
-            Expanded(
-              child: TabBarView(
-                children: [
-                  _buildOverviewTab(context),
-                  _buildNotesTab(context),
-                  _buildCommentsTab(context),
-                  _buildTimelineTab(context),
-                ],
-              ),
-            ),
+            _buildOverviewTab(context),
+            _buildNotesTab(context),
+            _buildCommentsTab(context),
+            _buildTimelineTab(context),
           ],
         ),
       ),
@@ -861,35 +855,104 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                     ),
                     if (_project.tags.isNotEmpty) ...[
                       const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        children: _project.tags
-                            .map(
-                              (t) => Container(
+                      MouseRegion(
+                        onEnter: (_) => setState(() => _tagsHovered = true),
+                        onExit: (_) => setState(() => _tagsHovered = false),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            InkWell(
+                              borderRadius: BorderRadius.circular(999),
+                              onTap: () =>
+                                  setState(() => _tagsPinned = !_tagsPinned),
+                              child: Container(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 9,
-                                  vertical: 3,
+                                  horizontal: 10,
+                                  vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
                                   color: _dpInk,
                                   borderRadius: BorderRadius.circular(999),
                                   border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.25),
-                                    width: 1.2,
+                                    color: Colors.white.withValues(alpha: 0.28),
+                                    width: 1.4,
                                   ),
                                 ),
-                                child: Text(
-                                  '#$t',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                  ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.tag_rounded,
+                                      size: 13,
+                                      color: Color(0xFFFFB800),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '# Tags (${_project.tags.length})',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 2),
+                                    Icon(
+                                      (_tagsHovered || _tagsPinned)
+                                          ? Icons.expand_less_rounded
+                                          : Icons.expand_more_rounded,
+                                      size: 14,
+                                      color: Colors.white70,
+                                    ),
+                                  ],
                                 ),
                               ),
-                            )
-                            .toList(),
+                            ),
+                            AnimatedSize(
+                              duration: const Duration(milliseconds: 180),
+                              curve: Curves.easeOutCubic,
+                              alignment: Alignment.topLeft,
+                              child: (_tagsHovered || _tagsPinned)
+                                  ? Padding(
+                                      padding: const EdgeInsets.only(top: 8),
+                                      child: Wrap(
+                                        spacing: 6,
+                                        runSpacing: 4,
+                                        children: _project.tags
+                                            .map(
+                                              (t) => Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 9,
+                                                  vertical: 3,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: _dpInk,
+                                                  borderRadius:
+                                                      BorderRadius.circular(999),
+                                                  border: Border.all(
+                                                    color: Colors.white
+                                                        .withValues(alpha: 0.25),
+                                                    width: 1.2,
+                                                  ),
+                                                ),
+                                                child: Text(
+                                                  '#$t',
+                                                  style: const TextStyle(
+                                                    color: Colors.white,
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w800,
+                                                  ),
+                                                ),
+                                              ),
+                                            )
+                                            .toList(),
+                                      ),
+                                    )
+                                  : const SizedBox.shrink(),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ],
@@ -939,20 +1002,27 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
     required ScrollController controller,
     required List<Widget> children,
   }) {
+    final doneSteps = _project.steps.where((s) => s.isDone).length;
+    final totalSteps = _project.steps.length;
+    final percent = (_project.progress * 100).round();
     return Scrollbar(
       controller: controller,
       thumbVisibility: true,
       interactive: true,
       child: ListView(
         controller: controller,
-        padding: const EdgeInsets.fromLTRB(20, 18, 24, 36),
+        padding: EdgeInsets.zero,
         children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 980),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: children,
+          _buildHeroBanner(context, percent, doneSteps, totalSteps),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 24, 36),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 980),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: children,
+                ),
               ),
             ),
           ),
