@@ -3094,6 +3094,7 @@ class _SettingsPageState extends State<SettingsPage> {
   HttpServer? _localAuthServer;
   List<Map<String, dynamic>> _collaborators = [];
   String _loginEmail = '';
+  String _loginPassword = '';
   String _otpCode = '';
   String _inviteEmail = '';
   String _inviteRole = 'view';
@@ -3211,6 +3212,51 @@ class _SettingsPageState extends State<SettingsPage> {
     } catch (_) {
       // Port 3000 belegt – Nutzer kann den Link weiterhin manuell einfügen.
     }
+  }
+
+  Future<void> _signInWithPassword({required bool register}) async {
+    final email = _loginEmail.trim();
+    final password = _loginPassword;
+    if (email.isEmpty || password.length < 6) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _t(
+              context,
+              'Bitte E-Mail und Passwort (mind. 6 Zeichen) eingeben.',
+              'Please enter email and password (min. 6 characters).',
+            ),
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+    setState(() => _isLoading = true);
+    final ok = register
+        ? await _sync.signUpWithPassword(email, password)
+        : await _sync.signInWithPassword(email, password);
+    if (!mounted) return;
+    setState(() {
+      _isLoading = false;
+      _isSignedIn = ok && _sync.currentUser != null;
+      if (_isSignedIn) _otpSent = false;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          _isSignedIn
+              ? _t(context, 'Erfolgreich angemeldet.', 'Signed in successfully.')
+              : _t(
+                  context,
+                  'Anmeldung fehlgeschlagen${_sync.lastAuthError != null ? ': ${_sync.lastAuthError}' : '.'}',
+                  'Sign-in failed${_sync.lastAuthError != null ? ': ${_sync.lastAuthError}' : '.'}',
+                ),
+        ),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+    if (_isSignedIn) _loadCollaborators();
   }
 
   Future<void> _signIn() async {
@@ -3506,33 +3552,57 @@ class _SettingsPageState extends State<SettingsPage> {
                           style: TextStyle(fontSize: 12, color: _muted),
                         ),
                         const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: TextField(
-                                decoration: const InputDecoration(
-                                  labelText: 'E-Mail für Magic Link',
-                                  border: OutlineInputBorder(),
-                                ),
-                                onChanged: (v) => _loginEmail = v,
-                                keyboardType: TextInputType.emailAddress,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            if (!_isLoading)
-                              OutlinedButton.icon(
-                                onPressed: _signIn,
-                                icon: const Icon(Icons.mail_outline),
-                                label: Text(_t(context, 'Code senden', 'Send code')),
-                              )
-                            else
-                              const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              ),
-                          ],
+                        TextField(
+                          decoration: InputDecoration(
+                            labelText: _t(context, 'E-Mail-Adresse', 'Email address'),
+                            border: const OutlineInputBorder(),
+                          ),
+                          onChanged: (v) => _loginEmail = v,
+                          keyboardType: TextInputType.emailAddress,
                         ),
+                        const SizedBox(height: 8),
+                        TextField(
+                          decoration: InputDecoration(
+                            labelText: _t(context, 'Passwort (mind. 6 Zeichen)', 'Password (min. 6 chars)'),
+                            border: const OutlineInputBorder(),
+                          ),
+                          obscureText: true,
+                          onChanged: (v) => _loginPassword = v,
+                        ),
+                        const SizedBox(height: 10),
+                        if (_isLoading)
+                          const Center(
+                            child: Padding(
+                              padding: EdgeInsets.all(6),
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          )
+                        else
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              FilledButton.icon(
+                                onPressed: () =>
+                                    _signInWithPassword(register: false),
+                                icon: const Icon(Icons.login_rounded, size: 18),
+                                label: Text(_t(context, 'Anmelden', 'Sign in')),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () =>
+                                    _signInWithPassword(register: true),
+                                icon: const Icon(Icons.person_add_outlined,
+                                    size: 18),
+                                label: Text(
+                                    _t(context, 'Registrieren', 'Register')),
+                              ),
+                              TextButton.icon(
+                                onPressed: _signIn,
+                                icon: const Icon(Icons.mail_outline, size: 18),
+                                label: Text(_t(context, 'Code senden', 'Send code')),
+                              ),
+                            ],
+                          ),
                         if (_otpSent) ...[
                           const SizedBox(height: 10),
                           Row(

@@ -1138,4 +1138,12 @@ void main() {
       throwsA(anything),
     );
   });
+
+  test('CloudSyncService password auth returns false when not configured', () async {
+    final sync = CloudSyncService();
+    expect(await sync.signInWithPassword('a@b.de', '123456'), isFalse);
+    expect(sync.lastAuthError, isNotNull);
+    expect(await sync.signUpWithPassword('a@b.de', '123456'), isFalse);
+    expect(sync.lastAuthError, isNotNull);
+  });
 }

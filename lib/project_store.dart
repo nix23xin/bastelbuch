@@ -2398,9 +2398,61 @@ class CloudSyncService {
     }
   }
 
-  // ── Supabase Auth (Magic Link) ────────────────────────────────────
+  // ── Supabase Auth (Passwort + Magic Link) ─────────────────────────
 
   String? lastAuthError;
+
+  /// Meldet den Nutzer direkt per E-Mail und Passwort an (sendet 0 E-Mails,
+  /// umgeht damit Rate-Limits und localhost-Callbacks komplett).
+  Future<bool> signInWithPassword(String email, String password) async {
+    lastAuthError = null;
+    if (!isConfigured) {
+      lastAuthError = 'Supabase ist nicht konfiguriert.';
+      return false;
+    }
+    try {
+      final res = await _supabase.auth.signInWithPassword(
+        email: email.trim(),
+        password: password,
+      );
+      return res.user != null || _supabase.auth.currentUser != null;
+    } on AuthException catch (e) {
+      lastAuthError = e.message;
+      return false;
+    } catch (e) {
+      lastAuthError = e.toString();
+      return false;
+    }
+  }
+
+  /// Registriert ein neues Konto per E-Mail und Passwort.
+  Future<bool> signUpWithPassword(String email, String password) async {
+    lastAuthError = null;
+    if (!isConfigured) {
+      lastAuthError = 'Supabase ist nicht konfiguriert.';
+      return false;
+    }
+    try {
+      final res = await _supabase.auth.signUp(
+        email: email.trim(),
+        password: password,
+      );
+      if (res.session != null || _supabase.auth.currentUser != null) {
+        return true;
+      }
+      if (res.user != null) {
+        lastAuthError =
+            'Konto erstellt – bitte in Supabase „Confirm email“ deaktivieren oder Bestätigungsmail prüfen.';
+      }
+      return false;
+    } on AuthException catch (e) {
+      lastAuthError = e.message;
+      return false;
+    } catch (e) {
+      lastAuthError = e.toString();
+      return false;
+    }
+  }
 
   /// Sendet einen Magic Link / 6-stelligen OTP-Code an `email`.
   /// Gibt `true` zurück, wenn die E-Mail versandt wurde (oder `false`, wenn
