@@ -2201,19 +2201,50 @@ class CloudSyncService {
     }
   }
 
-  /// Bestätigt den per E-Mail erhaltenen OTP-Code und stellt eine echte
-  /// authentifizierte Supabase-Session her (`currentUser != null`).
-  Future<bool> verifyEmailOtp(String email, String token) async {
+  /// Bestätigt den per E-Mail erhaltenen OTP-Code ODER einen kopierten
+  /// Magic-Link (`localhost:3000/#access_token=...` / `?token=...`) und stellt
+  /// eine echte authentifizierte Supabase-Session her (`currentUser != null`).
+  Future<bool> verifyEmailOtp(String email, String tokenOrUrl) async {
     lastAuthError = null;
     if (!isConfigured) {
       lastAuthError = 'Supabase ist nicht konfiguriert.';
       return false;
     }
+    final raw = tokenOrUrl.trim();
     try {
+      if (raw.contains('://') ||
+          raw.contains('access_token=') ||
+          raw.contains('refresh_token=') ||
+          raw.contains('token_hash=') ||
+          raw.contains('token=')) {
+        final uri = Uri.tryParse(raw.contains('://') ? raw : 'https://x/?$raw');
+        if (uri != null) {
+          final params = <String, String>{
+            ...uri.queryParameters,
+            if (uri.fragment.isNotEmpty) ...Uri.splitQueryString(uri.fragment),
+          };
+          final refreshToken = params['refresh_token'];
+          if (refreshToken != null && refreshToken.isNotEmpty) {
+            final res = await _supabase.auth.setSession(refreshToken);
+            return res.user != null || _supabase.auth.currentUser != null;
+          }
+          final tokenHash = params['token_hash'] ?? params['token'];
+          if (tokenHash != null && tokenHash.isNotEmpty) {
+            final res = await _supabase.auth.verifyOTP(
+              tokenHash: tokenHash,
+              type: OtpType.magiclink,
+            );
+            return res.user != null || _supabase.auth.currentUser != null;
+          }
+          final res = await _supabase.auth.getSessionFromUrl(uri);
+          return res.session.user.id.isNotEmpty ||
+              _supabase.auth.currentUser != null;
+        }
+      }
       final res = await _supabase.auth.verifyOTP(
         type: OtpType.email,
         email: email.trim(),
-        token: token.trim(),
+        token: raw,
       );
       return res.user != null || _supabase.auth.currentUser != null;
     } on AuthException catch (e) {

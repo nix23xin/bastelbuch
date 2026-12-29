@@ -2809,6 +2809,7 @@ class _SettingsPageState extends State<SettingsPage> {
   bool _isSignedIn = false;
   bool _otpSent = false;
   bool _isLoading = false;
+  HttpServer? _localAuthServer;
   List<Map<String, dynamic>> _collaborators = [];
   String _loginEmail = '';
   String _otpCode = '';
@@ -2872,10 +2873,72 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
+  @override
+  void dispose() {
+    _localAuthServer?.close(force: true);
+    super.dispose();
+  }
+
+  Future<void> _startLocalAuthCallbackServer(String email) async {
+    if (!(Platform.isMacOS || Platform.isWindows || Platform.isLinux)) {
+      return;
+    }
+    await _localAuthServer?.close(force: true);
+    _localAuthServer = null;
+    try {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 3000);
+      _localAuthServer = server;
+      unawaited(() async {
+        await for (final req in server) {
+          if (req.uri.path == '/auth-callback') {
+            final ok = await _sync.verifyEmailOtp(email, req.uri.toString());
+            req.response
+              ..statusCode = HttpStatus.ok
+              ..headers.contentType = ContentType.html
+              ..write(
+                ok
+                    ? '<html><body style="font-family:sans-serif;padding:32px"><h2>Bastelbuch angemeldet</h2><p>Du kannst dieses Fenster jetzt schließen und zur App zurückkehren.</p></body></html>'
+                    : '<html><body style="font-family:sans-serif;padding:32px"><h2>Anmeldung fehlgeschlagen</h2><p>Bitte Link in der App einfügen.</p></body></html>',
+              );
+            await req.response.close();
+            if (ok && mounted) {
+              setState(() {
+                _isSignedIn = true;
+                _otpSent = false;
+              });
+              _loadCollaborators();
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(_t(context, 'Erfolgreich angemeldet.', 'Signed in successfully.')),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            }
+            await server.close(force: true);
+            break;
+          } else {
+            // Supabase leitet auf http://localhost:3000/#access_token=... um;
+            // Hash-Fragment per JS an /auth-callback weiterreichen.
+            req.response
+              ..statusCode = HttpStatus.ok
+              ..headers.contentType = ContentType.html
+              ..write(
+                '<html><body><script>if(location.hash){location.replace("/auth-callback?"+location.hash.substring(1));}else if(location.search){location.replace("/auth-callback"+location.search);}else{document.body.innerText="Kein Token gefunden.";}</script></body></html>',
+              );
+            await req.response.close();
+          }
+        }
+      }());
+    } catch (_) {
+      // Port 3000 belegt – Nutzer kann den Link weiterhin manuell einfügen.
+    }
+  }
+
   Future<void> _signIn() async {
     final email = _loginEmail.trim();
     if (email.isEmpty) return;
     setState(() => _isLoading = true);
+    await _startLocalAuthCallbackServer(email);
     final ok = await _sync.signInWithMagicLink(email);
     if (mounted) {
       setState(() {
@@ -3193,13 +3256,13 @@ class _SettingsPageState extends State<SettingsPage> {
                                   decoration: InputDecoration(
                                     labelText: _t(
                                       context,
-                                      '6-stelliger Code aus E-Mail',
-                                      '6-digit email code',
+                                      'Code oder Link aus E-Mail / Browser',
+                                      'Code or link from email / browser',
                                     ),
                                     border: const OutlineInputBorder(),
                                   ),
                                   onChanged: (v) => _otpCode = v,
-                                  keyboardType: TextInputType.number,
+                                  keyboardType: TextInputType.text,
                                 ),
                               ),
                               const SizedBox(width: 8),
