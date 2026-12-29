@@ -902,6 +902,10 @@ class _AppShellState extends State<AppShell> {
       ),
     );
     if (imported == null || !mounted) return;
+    if (codeText.trim().isNotEmpty) {
+      await widget.store.setProjectShareCode(imported.id, codeText.trim());
+    }
+    if (!mounted) return;
     setState(() {
       _projects.add(imported);
     });
@@ -911,8 +915,8 @@ class _AppShellState extends State<AppShell> {
         content: Text(
           _t(
             context,
-            '„${imported.title}“ importiert.',
-            'Imported "${imported.title}".',
+            '„${imported.title}“ importiert (Live-Sync per Code aktiv).',
+            'Imported "${imported.title}" (live code sync active).',
           ),
         ),
         behavior: SnackBarBehavior.floating,

@@ -1497,6 +1497,33 @@ class ProjectStore extends ChangeNotifier {
     );
   }
 
+  /// Synchronisiert ein einzelnes geteiltes Projekt live über seinen
+  /// Projekt-Code in die `shared_projects`-Tabelle (Ende-zu-Ende verschlüsselt).
+  Future<bool> pushSharedProjectLive(CraftProject project) async {
+    final code = customization.projectShareCodes[project.id]?.trim() ?? '';
+    if (code.isEmpty || !_cloudSync.isConfigured || _cloudSync.currentUserId == null) {
+      return false;
+    }
+    final bundle = exportEncryptedProjectBundle(project, code);
+    return _cloudSync.publishSharedProject(
+      shareCode: code,
+      encryptedBlob: bundle,
+    );
+  }
+
+  /// Lädt die neueste Live-Version eines geteilten Projekts per Projekt-Code
+  /// und behält dabei die lokale Projekt-ID bei.
+  Future<CraftProject?> pullSharedProjectLive(String projectId) async {
+    final code = customization.projectShareCodes[projectId]?.trim() ?? '';
+    if (code.isEmpty || !_cloudSync.isConfigured || _cloudSync.currentUserId == null) {
+      return null;
+    }
+    final blob = await _cloudSync.fetchSharedProject(shareCode: code);
+    if (blob == null || blob.isEmpty) return null;
+    final remote = importEncryptedProjectBundle(blob, code);
+    return remote.copyWith(id: projectId);
+  }
+
   /// Exportiert ein einzelnes Projekt mit einem eigenen Projekt-Code (`shareCode`),
   /// sodass der persönliche Haupt-Wiederherstellungsschlüssel geheim bleibt.
   static String exportEncryptedProjectBundle(
@@ -2591,6 +2618,72 @@ class CloudSyncService {
   }
 
   // ── Projekte ────────────────────────────────────────────────────────
+
+  static const _sharedProjectsTable = 'shared_projects';
+
+  /// Berechnet einen stabilen SHA-256-Hash des normalisierten Projekt-Codes.
+  static String hashShareCode(String shareCode) {
+    final normalized = shareCode.trim().toUpperCase();
+    return sha256.convert(utf8.encode(normalized)).toString();
+  }
+
+  /// Speichert ein verschlüsseltes Projekt-Bundle live in `shared_projects`.
+  Future<bool> publishSharedProject({
+    required String shareCode,
+    required String encryptedBlob,
+  }) async {
+    if (!isConfigured || shareCode.trim().isEmpty) return false;
+    lastError = null;
+    try {
+      final uid = currentUserId;
+      if (uid == null) {
+        lastError = 'Nicht angemeldet – bitte zuerst im Cloud-Konto anmelden.';
+        return false;
+      }
+      final hash = hashShareCode(shareCode);
+      final existing = await _supabase
+          .from(_sharedProjectsTable)
+          .select('share_code_hash')
+          .eq('share_code_hash', hash)
+          .maybeSingle();
+      final now = DateTime.now().toUtc().toIso8601String();
+      if (existing == null) {
+        await _supabase.from(_sharedProjectsTable).insert({
+          'share_code_hash': hash,
+          'owner_id': uid,
+          'encrypted_blob': encryptedBlob,
+          'updated_at': now,
+        });
+      } else {
+        await _supabase.from(_sharedProjectsTable).update({
+          'encrypted_blob': encryptedBlob,
+          'updated_at': now,
+        }).eq('share_code_hash', hash);
+      }
+      return true;
+    } catch (e) {
+      lastError = 'Live-Share-Upload fehlgeschlagen: $e';
+      return false;
+    }
+  }
+
+  /// Ruft das neueste verschlüsselte Projekt-Bundle für einen Projekt-Code ab.
+  Future<String?> fetchSharedProject({required String shareCode}) async {
+    if (!isConfigured || shareCode.trim().isEmpty) return null;
+    lastError = null;
+    try {
+      final hash = hashShareCode(shareCode);
+      final row = await _supabase
+          .from(_sharedProjectsTable)
+          .select('encrypted_blob')
+          .eq('share_code_hash', hash)
+          .maybeSingle();
+      return row?['encrypted_blob'] as String?;
+    } catch (e) {
+      lastError = 'Live-Share-Download fehlgeschlagen: $e';
+      return null;
+    }
+  }
 
   /// Lädt die neuesten verschlüsselten Projektdaten aus der Cloud.
   /// Gibt `null` zurück, wenn Cloud nicht konfiguriert oder kein Datensatz vorhanden.

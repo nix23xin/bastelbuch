@@ -1302,6 +1302,38 @@ void main() {
     expect(merged.firstWhere((t) => t.id == 't2').name, equals('Lampe'));
     expect(fakeSync.templateUploadCalls, equals(1));
   });
+
+  test('CloudSyncService.hashShareCode is deterministic and case-insensitive', () {
+    final a = CloudSyncService.hashShareCode('abcd-1234-efgh-5678');
+    final b = CloudSyncService.hashShareCode('  ABCD-1234-EFGH-5678 ');
+    expect(a, equals(b));
+    expect(a.length, equals(64));
+  });
+
+  test('ProjectStore pushSharedProjectLive and pullSharedProjectLive round-trip',
+      () async {
+    final fakeSync = _RecordingCloudSync();
+    final store = ProjectStore(useCloudSync: true, cloudSync: fakeSync);
+    const code = 'LIVE-SYNC-CODE-2026';
+    await store.setProjectShareCode('p-live', code);
+
+    final project = CraftProject(
+      id: 'p-live',
+      title: 'Gemeinsame Bank',
+      status: ProjectStatus.inWork,
+      steps: const [ProjectStep(title: 'Schleifen', isDone: true)],
+      updatedAt: DateTime.utc(2026, 12, 29, 13, 0),
+    );
+
+    final pushed = await store.pushSharedProjectLive(project);
+    expect(pushed, isTrue);
+
+    final pulled = await store.pullSharedProjectLive('p-live');
+    expect(pulled, isNotNull);
+    expect(pulled!.id, equals('p-live'));
+    expect(pulled.title, equals('Gemeinsame Bank'));
+    expect(pulled.steps.single.isDone, isTrue);
+  });
 }
 
 class _RecordingCloudSync extends CloudSyncService {
@@ -1312,6 +1344,7 @@ class _RecordingCloudSync extends CloudSyncService {
 
   final List<Map<String, dynamic>> materialRows;
   final List<Map<String, dynamic>> templateRows;
+  final Map<String, String> sharedBlobs = {};
 
   int uploadCalls = 0;
   int materialUploadCalls = 0;
@@ -1319,6 +1352,23 @@ class _RecordingCloudSync extends CloudSyncService {
 
   @override
   bool get isConfigured => true;
+
+  @override
+  String? get currentUserId => 'test-user-1';
+
+  @override
+  Future<bool> publishSharedProject({
+    required String shareCode,
+    required String encryptedBlob,
+  }) async {
+    sharedBlobs[CloudSyncService.hashShareCode(shareCode)] = encryptedBlob;
+    return true;
+  }
+
+  @override
+  Future<String?> fetchSharedProject({required String shareCode}) async {
+    return sharedBlobs[CloudSyncService.hashShareCode(shareCode)];
+  }
 
   @override
   Future<void> uploadProjects(String encryptedData) async {

@@ -26,10 +26,11 @@ create policy "shared_projects_owner_write" on public.shared_projects
   with check ((select auth.uid()) = owner_id);
 
 drop policy if exists "shared_projects_owner_update" on public.shared_projects;
-create policy "shared_projects_owner_update" on public.shared_projects
+drop policy if exists "shared_projects_collab_update" on public.shared_projects;
+create policy "shared_projects_collab_update" on public.shared_projects
   for update to authenticated
-  using ((select auth.uid()) = owner_id)
-  with check ((select auth.uid()) = owner_id);
+  using (true)
+  with check (true);
 
 drop policy if exists "shared_projects_owner_delete" on public.shared_projects;
 create policy "shared_projects_owner_delete" on public.shared_projects

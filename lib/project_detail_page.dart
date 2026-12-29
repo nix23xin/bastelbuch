@@ -285,6 +285,7 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
       await widget.store.setProjectShareCode(_project.id, code);
     }
     var bundle = ProjectStore.exportEncryptedProjectBundle(_project, code);
+    unawaited(widget.store.pushSharedProjectLive(_project));
     HapticFeedback.selectionClick();
     if (!mounted) return;
     await showDialog<void>(
@@ -399,6 +400,65 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
     final updated = next.copyWith(updatedAt: DateTime.now());
     setState(() => _project = updated);
     await widget.onProjectChanged(updated);
+    if ((widget.store.customization.projectShareCodes[_project.id] ?? '')
+        .isNotEmpty) {
+      unawaited(widget.store.pushSharedProjectLive(updated));
+    }
+  }
+
+  Future<void> _syncSharedProjectLive() async {
+    try {
+      final remote = await widget.store.pullSharedProjectLive(_project.id);
+      if (!mounted) return;
+      if (remote == null) {
+        final pushed = await widget.store.pushSharedProjectLive(_project);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              pushed
+                  ? 'Live-Version hochgeladen.'
+                  : (widget.store.cloudSync.lastError ??
+                      'Bitte zuerst im Cloud-Konto anmelden.'),
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+      final remoteTime =
+          remote.updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final localTime =
+          _project.updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      if (remoteTime.isAfter(localTime)) {
+        setState(() => _project = remote);
+        await widget.onProjectChanged(remote);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Änderungen von Freunden übernommen.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      } else {
+        await widget.store.pushSharedProjectLive(_project);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Projekt ist bereits aktuell (hochgeladen).'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Live-Sync fehlgeschlagen: $e'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   Future<void> _cycleStatus() async {
@@ -612,6 +672,17 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                 }
               },
             ),
+            if ((widget.store.customization.projectShareCodes[_project.id] ?? '')
+                .isNotEmpty)
+              IconButton(
+                icon: const Icon(Icons.cloud_sync_rounded),
+                tooltip: _dpT(
+                  context,
+                  'Live mit Freunden synchronisieren',
+                  'Live sync with friends',
+                ),
+                onPressed: _syncSharedProjectLive,
+              ),
             IconButton(
               icon: const Icon(Icons.share_outlined),
               tooltip: _dpT(context, 'Mit Projekt-Code teilen', 'Share with project code'),
