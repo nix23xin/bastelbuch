@@ -1146,4 +1146,79 @@ void main() {
     expect(await sync.signUpWithPassword('a@b.de', '123456'), isFalse);
     expect(sync.lastAuthError, isNotNull);
   });
+
+  test('SecureKeyVault persists auth token and stores projectShareCodes outside SharedPreferences', () async {
+    await SecureKeyVault.writeAuthToken('refresh-token-xyz');
+    expect(await SecureKeyVault.readAuthToken(), equals('refresh-token-xyz'));
+    await SecureKeyVault.writeAuthToken('');
+    expect(await SecureKeyVault.readAuthToken(), isNull);
+
+    final store = ProjectStore();
+    await store.setProjectShareCode('proj-sec', 'AAAA-BBBB-CCCC-DDDD');
+    final prefs = await SharedPreferences.getInstance();
+    final rawPrefs = prefs.getString('workspace_customization_v1') ?? '';
+    expect(rawPrefs.contains('AAAA-BBBB-CCCC-DDDD'), isFalse);
+
+    final reloaded = ProjectStore();
+    final loaded = await reloaded.loadWorkspaceCustomization();
+    expect(loaded.projectShareCodes['proj-sec'], equals('AAAA-BBBB-CCCC-DDDD'));
+  });
+
+  test('ProjectStore does not flood journal on empty or unchanged saves', () async {
+    final store = ProjectStore();
+    await store.saveProjects([]);
+    await store.saveProjects([]);
+    expect(store.changeHistory, isEmpty);
+
+    final p = CraftProject(
+      id: 'p1',
+      title: 'Regal',
+      status: ProjectStatus.planned,
+      steps: const [],
+    );
+    await store.saveProjects([p]);
+    await store.saveProjects([p]);
+    await store.saveProjects([p]);
+    expect(store.changeHistory.length, equals(1));
+  });
+
+  test('RecoveryCryptoHelper strong mode uses ENC3 prefix and round-trips', () {
+    final encrypted = RecoveryCryptoHelper.encryptText(
+      'Geheimer Bauplan',
+      'AAAA-BBBB-CCCC-DDDD',
+      strong: true,
+    );
+    expect(encrypted, startsWith(RecoveryCryptoHelper.v3Prefix));
+    expect(
+      RecoveryCryptoHelper.decryptText(encrypted, 'AAAA-BBBB-CCCC-DDDD'),
+      equals('Geheimer Bauplan'),
+    );
+  });
+
+  test('ProjectStore skips uploading empty project list before cloud pull', () async {
+    final fakeSync = _RecordingCloudSync();
+    final store = ProjectStore(useCloudSync: true, cloudSync: fakeSync);
+
+    await store.saveProjects([]);
+    expect(fakeSync.uploadCalls, equals(0));
+
+    await store.syncProjectsWithConflicts();
+    await store.saveProjects([]);
+    expect(fakeSync.uploadCalls, equals(1));
+  });
+}
+
+class _RecordingCloudSync extends CloudSyncService {
+  int uploadCalls = 0;
+
+  @override
+  bool get isConfigured => true;
+
+  @override
+  Future<void> uploadProjects(String encryptedData) async {
+    uploadCalls++;
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> downloadAllProjects() async => const [];
 }

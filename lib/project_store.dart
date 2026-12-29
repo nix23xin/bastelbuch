@@ -15,17 +15,35 @@ import 'package:supabase/supabase.dart';
 class RecoveryCryptoHelper {
   static const legacyPrefix = 'ENC:';
   static const v2Prefix = 'ENC2:';
+  static const v3Prefix = 'ENC3:';
   static const _pbkdf2Iterations = 10000;
 
-  static bool isEncrypted(String data) =>
-      data.startsWith(v2Prefix) || data.startsWith(legacyPrefix);
+  /// Deutlich teurere Schlüsselableitung für einmalig erzeugte Pakete
+  /// (z. B. Projekt-Teilen mit kurzem Projekt-Code).
+  static const strongPbkdf2Iterations = 200000;
 
-  static String encryptText(String plaintext, String recoveryKey) {
+  static bool isEncrypted(String data) =>
+      data.startsWith(v3Prefix) ||
+      data.startsWith(v2Prefix) ||
+      data.startsWith(legacyPrefix);
+
+  /// Verschlüsselt Text. Mit `strong: true` (`ENC3:`) wird PBKDF2 mit
+  /// [strongPbkdf2Iterations] genutzt, sonst `ENC2:` mit 10.000 Iterationen
+  /// (kompatibel mit bestehenden lokalen Daten).
+  static String encryptText(
+    String plaintext,
+    String recoveryKey, {
+    bool strong = false,
+  }) {
     final random = Random.secure();
     final salt = Uint8List.fromList(
       List<int>.generate(16, (_) => random.nextInt(256)),
     );
-    final key = _derivePbkdf2Key(recoveryKey, salt);
+    final key = _derivePbkdf2Key(
+      recoveryKey,
+      salt,
+      strong ? strongPbkdf2Iterations : _pbkdf2Iterations,
+    );
     final iv = enc.IV.fromSecureRandom(16);
     final encrypted = enc.Encrypter(enc.AES(key)).encrypt(plaintext, iv: iv);
     final combined = Uint8List.fromList([
@@ -33,10 +51,21 @@ class RecoveryCryptoHelper {
       ...iv.bytes,
       ...encrypted.bytes,
     ]);
-    return '$v2Prefix${base64Encode(combined)}';
+    return '${strong ? v3Prefix : v2Prefix}${base64Encode(combined)}';
   }
 
   static String decryptText(String stored, String recoveryKey) {
+    if (stored.startsWith(v3Prefix)) {
+      final combined = base64Decode(stored.substring(v3Prefix.length));
+      if (combined.length <= 32) {
+        throw const FormatException('Invalid ENC3 payload');
+      }
+      final salt = Uint8List.sublistView(combined, 0, 16);
+      final iv = enc.IV(Uint8List.sublistView(combined, 16, 32));
+      final cipher = enc.Encrypted(Uint8List.sublistView(combined, 32));
+      final key = _derivePbkdf2Key(recoveryKey, salt, strongPbkdf2Iterations);
+      return enc.Encrypter(enc.AES(key)).decrypt(cipher, iv: iv);
+    }
     if (stored.startsWith(v2Prefix)) {
       final combined = base64Decode(stored.substring(v2Prefix.length));
       if (combined.length <= 32) {
@@ -98,7 +127,11 @@ class RecoveryCryptoHelper {
     return storedBytes;
   }
 
-  static enc.Key _derivePbkdf2Key(String recoveryKey, Uint8List salt) {
+  static enc.Key _derivePbkdf2Key(
+    String recoveryKey,
+    Uint8List salt, [
+    int iterations = _pbkdf2Iterations,
+  ]) {
     final passwordBytes = utf8.encode(recoveryKey);
     final hmac = Hmac(sha256, passwordBytes);
     final blockInput = Uint8List(salt.length + 4)..setAll(0, salt);
@@ -106,7 +139,7 @@ class RecoveryCryptoHelper {
 
     var u = Uint8List.fromList(hmac.convert(blockInput).bytes);
     final result = Uint8List.fromList(u);
-    for (var i = 1; i < _pbkdf2Iterations; i++) {
+    for (var i = 1; i < iterations; i++) {
       u = Uint8List.fromList(hmac.convert(u).bytes);
       for (var j = 0; j < 32; j++) {
         result[j] ^= u[j];
@@ -130,7 +163,65 @@ class RecoveryCryptoHelper {
 class SecureKeyVault {
   static const _keyName = 'bastelprojekt_recovery_key';
   static const _storage = FlutterSecureStorage();
+  static const _authTokenName = 'bastelprojekt_auth_refresh_token';
+  static const _shareCodesName = 'bastelprojekt_project_share_codes';
   static String? _memoryFallback;
+  static String? _authTokenFallback;
+  static Map<String, String> _shareCodesFallback = {};
+
+  /// Projekt-Freigabe-Codes im sicheren Speicher (statt Klartext-SharedPreferences).
+  static Future<Map<String, String>> readShareCodes() async {
+    try {
+      final raw = await _storage.read(key: _shareCodesName);
+      if (raw == null || raw.isEmpty) {
+        _shareCodesFallback = {};
+        return {};
+      }
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      final mapped = decoded.map((k, v) => MapEntry(k, v.toString()));
+      _shareCodesFallback = mapped;
+      return mapped;
+    } catch (_) {
+      return Map<String, String>.from(_shareCodesFallback);
+    }
+  }
+
+  static Future<void> writeShareCodes(Map<String, String> codes) async {
+    _shareCodesFallback = Map<String, String>.from(codes);
+    try {
+      if (codes.isEmpty) {
+        await _storage.delete(key: _shareCodesName);
+      } else {
+        await _storage.write(key: _shareCodesName, value: jsonEncode(codes));
+      }
+    } catch (_) {
+      // Testumgebungen ohne Plattform-Channel: Memory-Fallback genügt
+    }
+  }
+
+  /// Refresh-Token der Cloud-Anmeldung, damit der Login Neustarts überlebt.
+  static Future<String?> readAuthToken() async {
+    try {
+      final value = await _storage.read(key: _authTokenName);
+      if (value != null) _authTokenFallback = value;
+      return value;
+    } catch (_) {
+      return _authTokenFallback;
+    }
+  }
+
+  static Future<void> writeAuthToken(String token) async {
+    _authTokenFallback = token;
+    try {
+      if (token.isEmpty) {
+        await _storage.delete(key: _authTokenName);
+      } else {
+        await _storage.write(key: _authTokenName, value: token);
+      }
+    } catch (_) {
+      // Testumgebungen ohne Plattform-Channel: Memory-Fallback genügt
+    }
+  }
 
   static Future<String?> readRecoveryKey() async {
     try {
@@ -705,7 +796,6 @@ class ProjectStore extends ChangeNotifier {
   static const _paletteKey = '_appPalette';
   static const _languageCodeKey = '_languageCode';
   static const _notificationsKey = '_notifications';
-  static const _encryptedPrefix = 'ENC:';
   static const _commentsKey = 'comments_v1';
   static const _notesKey = 'notes_v1';
   static const _changeJournalKey = 'change_journal_v1';
@@ -717,6 +807,14 @@ class ProjectStore extends ChangeNotifier {
   final List<ChangeJournal> _changeHistory = [];
   OverviewLayoutConfig _overviewLayout = const OverviewLayoutConfig();
   WorkspaceCustomization _customization = const WorkspaceCustomization();
+
+  /// Zuletzt gespeicherter Projektstand (Klartext-JSON) – verhindert, dass
+  /// unveränderte Auto-Saves das Änderungsjournal fluten.
+  String? _lastProjectsSnapshot;
+
+  /// Ob in dieser Sitzung schon Cloud-Daten abgerufen wurden. Solange das nicht
+  /// der Fall ist, wird eine leere lokale Liste nicht in die Cloud hochgeladen.
+  bool _cloudPulled = false;
 
   OverviewLayoutConfig get overviewLayout => _overviewLayout;
   WorkspaceCustomization get customization => _customization;
@@ -736,6 +834,7 @@ class ProjectStore extends ChangeNotifier {
     // Try cloud sync first if enabled
     if (useCloudSync && _cloudSync.isConfigured) {
       final cloudData = await _cloudSync.downloadProjects();
+      if (cloudData != null) _cloudPulled = true;
       if (cloudData != null && cloudData.isNotEmpty) {
         // Decrypt if recovery key is set and data is marked encrypted
         var decrypted = cloudData;
@@ -844,9 +943,10 @@ class ProjectStore extends ChangeNotifier {
   /// Speichert Projekte lokal (ohne Cloud-Upload).
   Future<void> _saveProjectsLocally(List<CraftProject> projects) async {
     final prefs = await _localPrefs;
-    var jsonString = jsonEncode(
+    final plainJson = jsonEncode(
       projects.map((project) => project.toMap()).toList(),
     );
+    var jsonString = plainJson;
 
     // Encrypt if recovery key is set
     if (recoveryKey.isNotEmpty) {
@@ -856,20 +956,29 @@ class ProjectStore extends ChangeNotifier {
     await prefs.setString(_localKey, jsonString);
     await prefs.setString(_syncServiceKey, useCloudSync ? 'supabase' : 'none');
 
-    _logChange(ChangeJournal(
-      changeType: 'projects_save',
-      targetId: '',
-      oldValues: {},
-      newValues: {'count': projects.length},
-    ));
+    // Nur echte Änderungen protokollieren (nicht jeden unveränderten Auto-Save).
+    final changed = _lastProjectsSnapshot != null &&
+        _lastProjectsSnapshot != plainJson;
+    final firstWithData = _lastProjectsSnapshot == null && projects.isNotEmpty;
+    _lastProjectsSnapshot = plainJson;
+    if (changed || firstWithData) {
+      _logChange(ChangeJournal(
+        changeType: 'projects_save',
+        targetId: '',
+        oldValues: {},
+        newValues: {'count': projects.length},
+      ));
+    }
   }
 
   Future<void> saveProjects(List<CraftProject> projects) async {
     // Lokale Speicherung
     await _saveProjectsLocally(projects);
 
-    // Cloud-Upload wenn aktiviert und konfiguriert
-    if (useCloudSync && _cloudSync.isConfigured) {
+    // Cloud-Upload wenn aktiviert und konfiguriert. Eine leere lokale Liste
+    // darf Cloud-Daten nicht überschreiben, solange nie synchronisiert wurde.
+    final skipEmptyUpload = projects.isEmpty && !_cloudPulled;
+    if (useCloudSync && _cloudSync.isConfigured && !skipEmptyUpload) {
       var jsonString = jsonEncode(
         projects.map((project) => project.toMap()).toList(),
       );
@@ -878,13 +987,6 @@ class ProjectStore extends ChangeNotifier {
       }
       await _cloudSync.uploadProjects(jsonString);
     }
-
-    _logChange(ChangeJournal(
-      changeType: 'projects_save_full',
-      targetId: '',
-      oldValues: {},
-      newValues: {'count': projects.length, 'sync': useCloudSync ? 'cloud' : 'local'},
-    ));
   }
 
   // --- Kommentare ---
@@ -1107,6 +1209,7 @@ class ProjectStore extends ChangeNotifier {
     }
 
     final cloudRows = await _cloudSync.downloadAllProjects();
+    _cloudPulled = true;
     if (cloudRows.isEmpty) {
       return SyncResult(merged: localProjects, conflicts: const []);
     }
@@ -1260,16 +1363,32 @@ class ProjectStore extends ChangeNotifier {
   Future<WorkspaceCustomization> loadWorkspaceCustomization() async {
     final prefs = await _localPrefs;
     final raw = prefs.getString(_workspaceCustomizationKey);
+    final vaultCodes = await SecureKeyVault.readShareCodes();
     if (raw == null || raw.isEmpty) {
-      _customization = const WorkspaceCustomization();
+      _customization = WorkspaceCustomization(projectShareCodes: vaultCodes);
       return _customization;
     }
     try {
       final map = jsonDecode(raw) as Map<String, dynamic>;
-      _customization = WorkspaceCustomization.fromMap(map);
+      final parsed = WorkspaceCustomization.fromMap(map);
+      // Legacy-Migration: Klartext-Codes aus SharedPreferences in SecureKeyVault verschieben
+      final mergedCodes = <String, String>{
+        ...parsed.projectShareCodes,
+        ...vaultCodes,
+      };
+      if (parsed.projectShareCodes.isNotEmpty) {
+        await SecureKeyVault.writeShareCodes(mergedCodes);
+        final sanitizedMap = Map<String, dynamic>.from(map)
+          ..remove('projectShareCodes');
+        await prefs.setString(
+          _workspaceCustomizationKey,
+          jsonEncode(sanitizedMap),
+        );
+      }
+      _customization = parsed.copyWith(projectShareCodes: mergedCodes);
       return _customization;
     } catch (_) {
-      _customization = const WorkspaceCustomization();
+      _customization = WorkspaceCustomization(projectShareCodes: vaultCodes);
       return _customization;
     }
   }
@@ -1277,10 +1396,13 @@ class ProjectStore extends ChangeNotifier {
   Future<void> saveWorkspaceCustomization(WorkspaceCustomization config) async {
     _customization = config;
     final prefs = await _localPrefs;
+    final publicMap = Map<String, dynamic>.from(config.toMap())
+      ..remove('projectShareCodes');
     await prefs.setString(
       _workspaceCustomizationKey,
-      jsonEncode(config.toMap()),
+      jsonEncode(publicMap),
     );
+    await SecureKeyVault.writeShareCodes(config.projectShareCodes);
     notifyListeners();
   }
 
@@ -1341,7 +1463,11 @@ class ProjectStore extends ChangeNotifier {
       throw ArgumentError('Projekt-Code darf nicht leer sein.');
     }
     final payload = jsonEncode(project.toMap());
-    final encrypted = RecoveryCryptoHelper.encryptText(payload, cleanCode);
+    final encrypted = RecoveryCryptoHelper.encryptText(
+      payload,
+      cleanCode,
+      strong: true,
+    );
     return 'BASTELBUCH_SHARE_V1:$encrypted';
   }
 
@@ -1445,9 +1571,18 @@ class ProjectStore extends ChangeNotifier {
     if (raw == null || raw.isEmpty) return [];
     try {
       final list = jsonDecode(raw) as List;
-      final loaded = list
-          .map((e) => ChangeJournal.fromMap(e as Map<String, dynamic>))
-          .toList();
+      final loaded = <ChangeJournal>[];
+      for (final raw in list) {
+        final entry = ChangeJournal.fromMap(raw as Map<String, dynamic>);
+        // Altlasten: Dauer-Auto-Save-Einträge ohne Informationsgehalt überspringen
+        if (entry.changeType == 'projects_save_full') continue;
+        if (loaded.isNotEmpty &&
+            loaded.last.changeType == entry.changeType &&
+            jsonEncode(loaded.last.newValues) == jsonEncode(entry.newValues)) {
+          continue;
+        }
+        loaded.add(entry);
+      }
       _changeHistory
         ..clear()
         ..addAll(loaded);
@@ -1540,10 +1675,14 @@ class ProjectStore extends ChangeNotifier {
     }
     recoveryKey = '';
     useCloudSync = false;
+    _lastProjectsSnapshot = null;
+    _cloudPulled = false;
     _changeHistory.clear();
     _overviewLayout = const OverviewLayoutConfig();
     _customization = const WorkspaceCustomization();
     await SecureKeyVault.writeRecoveryKey('');
+    await SecureKeyVault.writeAuthToken('');
+    await SecureKeyVault.writeShareCodes(const {});
     notifyListeners();
   }
 
@@ -2226,7 +2365,44 @@ class CloudSyncService {
       _supabaseAnonKey,
       authOptions: const AuthClientOptions(authFlowType: AuthFlowType.implicit),
     );
+    if (!_authListenerAttached) {
+      _authListenerAttached = true;
+      _client!.auth.onAuthStateChange.listen((state) {
+        final token = state.session?.refreshToken;
+        if (token != null && token.isNotEmpty) {
+          SecureKeyVault.writeAuthToken(token);
+        } else if (state.event == AuthChangeEvent.signedOut) {
+          SecureKeyVault.writeAuthToken('');
+        }
+      });
+    }
     return _client!;
+  }
+
+  bool _authListenerAttached = false;
+  Future<void>? _restoreFuture;
+
+  /// Stellt eine zuvor gespeicherte Anmeldung wieder her (einmal pro Start,
+  /// mit Zeitlimit, damit Offline-Starts nicht blockieren).
+  Future<void> restoreSession() {
+    return _restoreFuture ??= _restoreSessionImpl();
+  }
+
+  Future<void> _restoreSessionImpl() async {
+    if (!isConfigured) return;
+    try {
+      if (_supabase.auth.currentUser != null) return;
+      final token = await SecureKeyVault.readAuthToken();
+      if (token == null || token.isEmpty) return;
+      await _supabase.auth
+          .setSession(token)
+          .timeout(const Duration(seconds: 8));
+    } on AuthException {
+      // Token abgelaufen/widerrufen – nicht erneut versuchen
+      await SecureKeyVault.writeAuthToken('');
+    } catch (_) {
+      // Offline oder Zeitüberschreitung: Token bleibt für den nächsten Start erhalten
+    }
   }
 
   /// Ob Supabase-URL und Anon-Key konfiguriert sind.
@@ -2539,6 +2715,7 @@ class CloudSyncService {
     } catch (_) {
       // Abmeldung fehlgeschlagen – lokaler Zustand bleibt bestehen
     }
+    await SecureKeyVault.writeAuthToken('');
   }
 
   /// Der aktuell angemeldete Nutzer (oder `null`, wenn niemand angemeldet

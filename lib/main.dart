@@ -371,6 +371,7 @@ class _AppShellState extends State<AppShell> {
 
   Future<void> _initialize() async {
     await widget.store.loadConfig();
+    await widget.cloudSync.restoreSession();
     _syncRecoveryKey();
     await widget.store.loadChangeJournal();
     final statuses = await widget.store.loadShoppingStatuses();
@@ -3126,6 +3127,7 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _checkSignedIn() async {
+    await _sync.restoreSession();
     final user = _sync.currentUser;
     if (mounted) {
       setState(() => _isSignedIn = user != null);

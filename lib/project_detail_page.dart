@@ -247,7 +247,7 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
     final rand = Random.secure();
     String pick(int len) =>
         List.generate(len, (_) => chars[rand.nextInt(chars.length)]).join();
-    return '${pick(4)}-${pick(4)}';
+    return '${pick(4)}-${pick(4)}-${pick(4)}-${pick(4)}';
   }
 
   Future<void> _shareWithProjectCode() async {
