@@ -1397,7 +1397,7 @@ class _OverviewPageState extends State<OverviewPage> {
                 onAction: () => widget.onAction('Neues Projekt'),
               )
             else
-              ..._projectCards(widget.projects),
+              _ResponsiveProjectGrid(cards: _projectCards(widget.projects)),
             const SizedBox(height: 22),
           ],
         );
@@ -1479,124 +1479,199 @@ class _OverviewPageState extends State<OverviewPage> {
     return _PageFrame(
       children: [
         const SizedBox(height: 10),
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Theme.of(context)
-                    .colorScheme
-                    .primaryContainer
-                    .withValues(alpha: 0.85),
-                Theme.of(context)
-                    .colorScheme
-                    .secondaryContainer
-                    .withValues(alpha: 0.55),
-              ],
-            ),
-            border: Border.all(
-              color: Theme.of(context)
-                  .colorScheme
-                  .primary
-                  .withValues(alpha: 0.18),
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: _editWorkbenchBranding,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 2),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                widget.store.customization.workbenchTitle ??
-                                    _t(context, 'Deine Werkbank', 'Your Workbench'),
-                                style: Theme.of(context).textTheme.headlineMedium,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Icon(
-                              Icons.edit_outlined,
-                              size: 18,
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .primary
-                                  .withValues(alpha: 0.7),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  IconButton.filledTonal(
-                    onPressed: _customizeLayout,
-                    icon: const Icon(Icons.dashboard_customize_outlined),
-                    tooltip: _t(context, 'Ansicht anpassen', 'Customize view'),
-                  ),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Theme.of(context)
+                      .colorScheme
+                      .primaryContainer
+                      .withValues(alpha: 0.92),
+                  Theme.of(context)
+                      .colorScheme
+                      .secondaryContainer
+                      .withValues(alpha: 0.62),
                 ],
               ),
-              const SizedBox(height: 6),
-              InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: _editWorkbenchBranding,
-                child: Text(
-                  widget.store.customization.workbenchSubtitle ??
-                      _t(
-                        context,
-                        'Ein ruhiger Überblick über das, woran du gerade tüftelst.',
-                        'A calm overview of what you are currently crafting.',
-                      ),
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              border: Border.all(
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: 0.2),
+              ),
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: Stack(
+              children: [
+                Positioned(
+                  right: -24,
+                  top: -28,
+                  child: ExcludeSemantics(
+                    child: Container(
+                      width: 120,
+                      height: 120,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
                         color: Theme.of(context)
                             .colorScheme
-                            .onSurface
-                            .withValues(alpha: 0.78),
+                            .primary
+                            .withValues(alpha: 0.08),
                       ),
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  _HeroStatPill(
-                    icon: Icons.handyman_rounded,
-                    label: _t(
-                      context,
-                      '${widget.projects.length} Projekte',
-                      '${widget.projects.length} projects',
+                Positioned(
+                  left: -18,
+                  bottom: -36,
+                  child: ExcludeSemantics(
+                    child: Container(
+                      width: 96,
+                      height: 96,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Theme.of(context)
+                            .colorScheme
+                            .secondary
+                            .withValues(alpha: 0.1),
+                      ),
                     ),
                   ),
-                  _HeroStatPill(
-                    icon: Icons.check_circle_outline_rounded,
-                    label: _t(
-                      context,
-                      '${widget.projects.where((p) => p.status == ProjectStatus.completed).length} fertig',
-                      '${widget.projects.where((p) => p.status == ProjectStatus.completed).length} done',
-                    ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Semantics(
+                              button: true,
+                              hint: _t(
+                                context,
+                                'Werkbank-Titel und Untertitel bearbeiten',
+                                'Edit workspace title and subtitle',
+                              ),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: _editWorkbenchBranding,
+                                child: Padding(
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 4),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              widget.store.customization
+                                                      .workbenchTitle ??
+                                                  _t(context, 'Deine Werkbank',
+                                                      'Your Workbench'),
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .headlineMedium,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Icon(
+                                            Icons.edit_outlined,
+                                            size: 18,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .primary
+                                                .withValues(alpha: 0.75),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        widget.store.customization
+                                                .workbenchSubtitle ??
+                                            _t(
+                                              context,
+                                              'Ein ruhiger Überblick über das, woran du gerade tüftelst.',
+                                              'A calm overview of what you are currently crafting.',
+                                            ),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodyMedium
+                                            ?.copyWith(
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .onSurface
+                                                  .withValues(alpha: 0.78),
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          if (widget.projects.isNotEmpty) ...[
+                            _WorkshopProgressRing(
+                              progress: widget.projects.fold<double>(
+                                    0,
+                                    (sum, p) => sum + p.progress,
+                                  ) /
+                                  widget.projects.length,
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                          IconButton.filledTonal(
+                            onPressed: _customizeLayout,
+                            icon: const Icon(Icons.dashboard_customize_outlined),
+                            tooltip:
+                                _t(context, 'Ansicht anpassen', 'Customize view'),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          _HeroStatPill(
+                            icon: Icons.handyman_rounded,
+                            label: _t(
+                              context,
+                              '${widget.projects.length} Projekte',
+                              '${widget.projects.length} projects',
+                            ),
+                          ),
+                          _HeroStatPill(
+                            icon: Icons.check_circle_outline_rounded,
+                            label: _t(
+                              context,
+                              '${widget.projects.where((p) => p.status == ProjectStatus.completed).length} fertig',
+                              '${widget.projects.where((p) => p.status == ProjectStatus.completed).length} done',
+                            ),
+                          ),
+                          _HeroStatPill(
+                            icon: Icons.inventory_2_outlined,
+                            label: _t(
+                              context,
+                              '${widget.materials.length} Teile im Vorrat',
+                              '${widget.materials.length} items stocked',
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                  _HeroStatPill(
-                    icon: Icons.inventory_2_outlined,
-                    label: _t(
-                      context,
-                      '${widget.materials.length} Teile im Vorrat',
-                      '${widget.materials.length} items stocked',
-                    ),
-                  ),
-                ],
-              ),
-            ],
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 20),
@@ -1935,7 +2010,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
             style: const TextStyle(color: _muted),
           )
         else
-          ..._projectCards(filtered),
+          _ResponsiveProjectGrid(cards: _projectCards(filtered)),
       ],
     );
   }
@@ -4964,9 +5039,8 @@ class _ProjectCard extends StatelessWidget {
     final percent = (progress * 100).round();
     final hasPhoto = project.photoPaths.isNotEmpty;
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      clipBehavior: Clip.antiAlias,
+    return _InteractiveLiftCard(
+      accent: accent,
       child: InkWell(
         onTap: () async {
           await _openProjectDetailPage(context);
@@ -6031,6 +6105,187 @@ class _WorkspaceCustomizationCard extends StatelessWidget {
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _WorkshopProgressRing extends StatelessWidget {
+  const _WorkshopProgressRing({required this.progress});
+
+  final double progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final clamped = progress.clamp(0.0, 1.0);
+    final pct = (clamped * 100).round();
+    return Semantics(
+      label: _t(context, 'Gesamtfortschritt', 'Overall progress'),
+      value: '$pct%',
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(begin: 0, end: clamped),
+        duration: const Duration(milliseconds: 650),
+        curve: Curves.easeOutCubic,
+        builder: (context, value, _) => SizedBox(
+          width: 56,
+          height: 56,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              CircularProgressIndicator(
+                value: value,
+                strokeWidth: 5,
+                backgroundColor: scheme.surface.withValues(alpha: 0.65),
+                color: scheme.primary,
+                strokeCap: StrokeCap.round,
+              ),
+              Text(
+                '$pct%',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: scheme.onSurface,
+                    ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Adaptives 2-Spalten-Grid auf Desktop/Tablet (>= 680 px) und 1-Spalten-Liste
+/// auf Smartphones (nach `flutter-build-responsive-layout`).
+class _ResponsiveProjectGrid extends StatelessWidget {
+  const _ResponsiveProjectGrid({required this.cards});
+
+  final List<Widget> cards;
+
+  @override
+  Widget build(BuildContext context) {
+    if (cards.isEmpty) return const SizedBox.shrink();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 680 || cards.length == 1) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: cards,
+          );
+        }
+        final left = <Widget>[];
+        final right = <Widget>[];
+        for (var i = 0; i < cards.length; i++) {
+          if (i.isEven) {
+            left.add(cards[i]);
+          } else {
+            right.add(cards[i]);
+          }
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: left,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: right,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Taktile Projektkarte mit sanftem Einblenden, Hover-Lift und Press-Scale.
+class _InteractiveLiftCard extends StatefulWidget {
+  const _InteractiveLiftCard({
+    required this.accent,
+    required this.child,
+  });
+
+  final Color accent;
+  final Widget child;
+
+  @override
+  State<_InteractiveLiftCard> createState() => _InteractiveLiftCardState();
+}
+
+class _InteractiveLiftCardState extends State<_InteractiveLiftCard> {
+  bool _hovered = false;
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final scale = _pressed ? 0.985 : (_hovered ? 1.01 : 1.0);
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(
+          offset: Offset(0, (1 - t) * 10),
+          child: child,
+        ),
+      ),
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() {
+          _hovered = false;
+          _pressed = false;
+        }),
+        child: Listener(
+          onPointerDown: (_) => setState(() => _pressed = true),
+          onPointerUp: (_) => setState(() => _pressed = false),
+          onPointerCancel: (_) => setState(() => _pressed = false),
+          child: AnimatedScale(
+            scale: scale,
+            duration: const Duration(milliseconds: 140),
+            curve: Curves.easeOutCubic,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: _hovered && !isDark
+                    ? [
+                        BoxShadow(
+                          color: widget.accent.withValues(alpha: 0.16),
+                          blurRadius: 18,
+                          offset: const Offset(0, 6),
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Card(
+                margin: EdgeInsets.zero,
+                clipBehavior: Clip.antiAlias,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                  side: BorderSide(
+                    color: _hovered
+                        ? widget.accent.withValues(alpha: 0.45)
+                        : (isDark
+                            ? Colors.white.withValues(alpha: 0.14)
+                            : _line.withValues(alpha: 0.8)),
+                    width: _hovered ? 1.4 : 1,
+                  ),
+                ),
+                child: widget.child,
+              ),
+            ),
+          ),
         ),
       ),
     );
