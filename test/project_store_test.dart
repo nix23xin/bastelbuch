@@ -1093,4 +1093,49 @@ void main() {
     );
     expect(item.estimatedCost, closeTo(13.5, 0.001));
   });
+
+  test('ProjectStore persists WorkspaceCustomization, categories, units, and share codes', () async {
+    final store = ProjectStore();
+    await store.loadWorkspaceCustomization();
+    await store.saveWorkspaceCustomization(
+      store.customization.copyWith(
+        workbenchTitle: 'Mein Schreibtisch',
+        workbenchSubtitle: 'Alles auf einen Blick',
+        tabLabels: const {'projects': 'Aufträge'},
+      ),
+    );
+    await store.addCategory('3D-Druck');
+    await store.addUnit('Spule');
+    await store.setProjectShareCode('p1', 'ABCD-1234');
+
+    final reloaded = ProjectStore();
+    final loaded = await reloaded.loadWorkspaceCustomization();
+    expect(loaded.workbenchTitle, equals('Mein Schreibtisch'));
+    expect(loaded.workbenchSubtitle, equals('Alles auf einen Blick'));
+    expect(loaded.tabLabels['projects'], equals('Aufträge'));
+    expect(loaded.categories, contains('3D-Druck'));
+    expect(loaded.units, contains('Spule'));
+    expect(loaded.projectShareCodes['p1'], equals('ABCD-1234'));
+  });
+
+  test('ProjectStore exportEncryptedProjectBundle / importEncryptedProjectBundle isolates single project', () {
+    final project = CraftProject(
+      id: 'orig-1',
+      title: 'Schreibtischlampe',
+      status: ProjectStatus.inWork,
+      steps: [const ProjectStep(title: 'Holz sägen')],
+    );
+    final bundle = ProjectStore.exportEncryptedProjectBundle(project, 'LAMP-9999');
+    expect(bundle, startsWith('BASTELBUCH_SHARE_V1:'));
+
+    final imported = ProjectStore.importEncryptedProjectBundle(bundle, 'LAMP-9999');
+    expect(imported.title, equals('Schreibtischlampe'));
+    expect(imported.id, isNot(equals('orig-1')));
+    expect(imported.steps.single.title, equals('Holz sägen'));
+
+    expect(
+      () => ProjectStore.importEncryptedProjectBundle(bundle, 'WRONG-CODE'),
+      throwsA(anything),
+    );
+  });
 }

@@ -574,6 +574,105 @@ class AppPalette {
   }
 }
 
+class WorkspaceCustomization {
+  static const defaultCategories = [
+    'Allgemein',
+    'Holz',
+    'Nähen',
+    'Werkstatt',
+    'Elektronik',
+  ];
+
+  static const defaultUnits = [
+    'Stk.',
+    'm',
+    'cm',
+    'g',
+    'kg',
+    'l',
+    'Rolle',
+    'Set',
+  ];
+
+  const WorkspaceCustomization({
+    this.workbenchTitle,
+    this.workbenchSubtitle,
+    this.tabLabels = const {},
+    this.categories = defaultCategories,
+    this.units = defaultUnits,
+    this.projectShareCodes = const {},
+  });
+
+  final String? workbenchTitle;
+  final String? workbenchSubtitle;
+  final Map<String, String> tabLabels;
+  final List<String> categories;
+  final List<String> units;
+  final Map<String, String> projectShareCodes;
+
+  WorkspaceCustomization copyWith({
+    String? workbenchTitle,
+    bool clearWorkbenchTitle = false,
+    String? workbenchSubtitle,
+    bool clearWorkbenchSubtitle = false,
+    Map<String, String>? tabLabels,
+    List<String>? categories,
+    List<String>? units,
+    Map<String, String>? projectShareCodes,
+  }) {
+    return WorkspaceCustomization(
+      workbenchTitle: clearWorkbenchTitle
+          ? null
+          : (workbenchTitle ?? this.workbenchTitle),
+      workbenchSubtitle: clearWorkbenchSubtitle
+          ? null
+          : (workbenchSubtitle ?? this.workbenchSubtitle),
+      tabLabels: tabLabels ?? this.tabLabels,
+      categories: categories ?? this.categories,
+      units: units ?? this.units,
+      projectShareCodes: projectShareCodes ?? this.projectShareCodes,
+    );
+  }
+
+  Map<String, dynamic> toMap() => {
+        if (workbenchTitle != null && workbenchTitle!.isNotEmpty)
+          'workbenchTitle': workbenchTitle,
+        if (workbenchSubtitle != null && workbenchSubtitle!.isNotEmpty)
+          'workbenchSubtitle': workbenchSubtitle,
+        if (tabLabels.isNotEmpty) 'tabLabels': tabLabels,
+        'categories': categories,
+        'units': units,
+        if (projectShareCodes.isNotEmpty) 'projectShareCodes': projectShareCodes,
+      };
+
+  factory WorkspaceCustomization.fromMap(Map<String, dynamic> map) {
+    final rawTabs = map['tabLabels'] as Map<String, dynamic>?;
+    final rawCodes = map['projectShareCodes'] as Map<String, dynamic>?;
+    final rawCats = (map['categories'] as List<dynamic>?)
+            ?.map((e) => e.toString().trim())
+            .where((e) => e.isNotEmpty)
+            .toList() ??
+        defaultCategories;
+    final rawUnits = (map['units'] as List<dynamic>?)
+            ?.map((e) => e.toString().trim())
+            .where((e) => e.isNotEmpty)
+            .toList() ??
+        defaultUnits;
+    return WorkspaceCustomization(
+      workbenchTitle: map['workbenchTitle'] as String?,
+      workbenchSubtitle: map['workbenchSubtitle'] as String?,
+      tabLabels: rawTabs == null
+          ? const {}
+          : rawTabs.map((k, v) => MapEntry(k, v.toString())),
+      categories: rawCats.isEmpty ? defaultCategories : rawCats,
+      units: rawUnits.isEmpty ? defaultUnits : rawUnits,
+      projectShareCodes: rawCodes == null
+          ? const {}
+          : rawCodes.map((k, v) => MapEntry(k, v.toString())),
+    );
+  }
+}
+
 class ProjectStore extends ChangeNotifier {
   ProjectStore({
     this.useCloudSync = false,
@@ -612,12 +711,15 @@ class ProjectStore extends ChangeNotifier {
   static const _changeJournalKey = 'change_journal_v1';
   static const _shoppingStatusKey = 'shopping_status_v1';
   static const _overviewLayoutKey = 'overview_layout_v1';
+  static const _workspaceCustomizationKey = 'workspace_customization_v1';
   static const _maxJournalEntries = 200;
 
   final List<ChangeJournal> _changeHistory = [];
   OverviewLayoutConfig _overviewLayout = const OverviewLayoutConfig();
+  WorkspaceCustomization _customization = const WorkspaceCustomization();
 
   OverviewLayoutConfig get overviewLayout => _overviewLayout;
+  WorkspaceCustomization get customization => _customization;
 
   // Simple local persistence fallback (primary)
   late final Future<SharedPreferences> _localPrefs = SharedPreferences.getInstance();
@@ -1153,6 +1255,123 @@ class ProjectStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  // --- Arbeitsbereich-Personalisierung (Titel, Tabs, Kategorien, Einheiten, Projekt-Codes) ---
+
+  Future<WorkspaceCustomization> loadWorkspaceCustomization() async {
+    final prefs = await _localPrefs;
+    final raw = prefs.getString(_workspaceCustomizationKey);
+    if (raw == null || raw.isEmpty) {
+      _customization = const WorkspaceCustomization();
+      return _customization;
+    }
+    try {
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      _customization = WorkspaceCustomization.fromMap(map);
+      return _customization;
+    } catch (_) {
+      _customization = const WorkspaceCustomization();
+      return _customization;
+    }
+  }
+
+  Future<void> saveWorkspaceCustomization(WorkspaceCustomization config) async {
+    _customization = config;
+    final prefs = await _localPrefs;
+    await prefs.setString(
+      _workspaceCustomizationKey,
+      jsonEncode(config.toMap()),
+    );
+    notifyListeners();
+  }
+
+  Future<void> addCategory(String category) async {
+    final trimmed = category.trim();
+    if (trimmed.isEmpty || _customization.categories.contains(trimmed)) return;
+    await saveWorkspaceCustomization(
+      _customization.copyWith(
+        categories: [..._customization.categories, trimmed],
+      ),
+    );
+  }
+
+  Future<void> removeCategory(String category) async {
+    if (_customization.categories.length <= 1) return;
+    final updated =
+        _customization.categories.where((c) => c != category).toList();
+    await saveWorkspaceCustomization(
+      _customization.copyWith(categories: updated),
+    );
+  }
+
+  Future<void> addUnit(String unit) async {
+    final trimmed = unit.trim();
+    if (trimmed.isEmpty || _customization.units.contains(trimmed)) return;
+    await saveWorkspaceCustomization(
+      _customization.copyWith(units: [..._customization.units, trimmed]),
+    );
+  }
+
+  Future<void> removeUnit(String unit) async {
+    if (_customization.units.length <= 1) return;
+    final updated = _customization.units.where((u) => u != unit).toList();
+    await saveWorkspaceCustomization(_customization.copyWith(units: updated));
+  }
+
+  Future<void> setProjectShareCode(String projectId, String? code) async {
+    final updated = Map<String, String>.from(_customization.projectShareCodes);
+    final trimmed = code?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      updated.remove(projectId);
+    } else {
+      updated[projectId] = trimmed;
+    }
+    await saveWorkspaceCustomization(
+      _customization.copyWith(projectShareCodes: updated),
+    );
+  }
+
+  /// Exportiert ein einzelnes Projekt mit einem eigenen Projekt-Code (`shareCode`),
+  /// sodass der persönliche Haupt-Wiederherstellungsschlüssel geheim bleibt.
+  static String exportEncryptedProjectBundle(
+    CraftProject project,
+    String shareCode,
+  ) {
+    final cleanCode = shareCode.trim();
+    if (cleanCode.isEmpty) {
+      throw ArgumentError('Projekt-Code darf nicht leer sein.');
+    }
+    final payload = jsonEncode(project.toMap());
+    final encrypted = RecoveryCryptoHelper.encryptText(payload, cleanCode);
+    return 'BASTELBUCH_SHARE_V1:$encrypted';
+  }
+
+  /// Entschlüsselt ein geteiltes Projekt-Bundle mit dem zugehörigen Projekt-Code
+  /// und erzeugt eine neue lokale Projekt-ID, damit nichts überschrieben wird.
+  static CraftProject importEncryptedProjectBundle(
+    String bundleText,
+    String shareCode,
+  ) {
+    const prefix = 'BASTELBUCH_SHARE_V1:';
+    final raw = bundleText.trim();
+    if (!raw.startsWith(prefix)) {
+      throw const FormatException('Ungültiges Projekt-Teilen-Format.');
+    }
+    final cleanCode = shareCode.trim();
+    if (cleanCode.isEmpty) {
+      throw const FormatException('Projekt-Code fehlt.');
+    }
+    final decrypted = RecoveryCryptoHelper.decryptText(
+      raw.substring(prefix.length),
+      cleanCode,
+    );
+    final map = jsonDecode(decrypted) as Map<String, dynamic>;
+    final parsed = CraftProject.fromMap(map);
+    return parsed.copyWith(
+      id: 'shared_${DateTime.now().microsecondsSinceEpoch}',
+      updatedAt: DateTime.now(),
+    );
+  }
+
   // --- JSON-Backup Export & Import ---
 
   String exportBackupJson({
@@ -1313,6 +1532,7 @@ class ProjectStore extends ChangeNotifier {
       _changeJournalKey,
       _shoppingStatusKey,
       _overviewLayoutKey,
+      _workspaceCustomizationKey,
       _recoveryKeyKey,
       _syncServiceKey,
     ]) {
@@ -1322,6 +1542,7 @@ class ProjectStore extends ChangeNotifier {
     useCloudSync = false;
     _changeHistory.clear();
     _overviewLayout = const OverviewLayoutConfig();
+    _customization = const WorkspaceCustomization();
     await SecureKeyVault.writeRecoveryKey('');
     notifyListeners();
   }
@@ -1363,6 +1584,7 @@ class ProjectStore extends ChangeNotifier {
     }
     languageCode = prefs.getString(_languageCodeKey) ?? 'de';
     notificationsEnabled = prefs.getString(_notificationsKey) != '0';
+    await loadWorkspaceCustomization();
     await loadOverviewLayout();
   }
 

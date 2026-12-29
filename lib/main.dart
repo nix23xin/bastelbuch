@@ -550,6 +550,12 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
+  String _tabLabel(BuildContext context, String key, String de, String en) {
+    final custom = widget.store.customization.tabLabels[key]?.trim();
+    if (custom != null && custom.isNotEmpty) return custom;
+    return _t(context, de, en);
+  }
+
   Widget _animatedPage() {
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 240),
@@ -598,6 +604,8 @@ class _AppShellState extends State<AppShell> {
           onMaterialDeleted: _deleteCraftMaterial,
           onMaterialEdited: _editCraftMaterial,
           currentUserId: widget.cloudSync.currentUserId,
+          categories: widget.store.customization.categories,
+          units: widget.store.customization.units,
         );
       case 3:
         return ShoppingPage(
@@ -651,7 +659,92 @@ class _AppShellState extends State<AppShell> {
       setState(() => _index = 2);
     } else if (action == 'Aus GitHub') {
       _showGitHubImportDialog();
+    } else if (action == 'Per Projekt-Code') {
+      _showSharedProjectImportDialog();
     }
+  }
+
+  Future<void> _showSharedProjectImportDialog() async {
+    final bundleCtrl = TextEditingController();
+    final codeCtrl = TextEditingController();
+    final imported = await showDialog<CraftProject>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_t(context, 'Projekt per Code importieren', 'Import shared project')),
+        content: SizedBox(
+          width: 460,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: bundleCtrl,
+                maxLines: 4,
+                decoration: InputDecoration(
+                  labelText: _t(context, 'Projekt-Paket (BASTELBUCH_SHARE_V1:...)', 'Project bundle'),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: codeCtrl,
+                decoration: InputDecoration(
+                  labelText: _t(context, 'Projekt-Code', 'Project code'),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(_t(context, 'Abbrechen', 'Cancel')),
+          ),
+          FilledButton(
+            onPressed: () {
+              try {
+                final project = ProjectStore.importEncryptedProjectBundle(
+                  bundleCtrl.text,
+                  codeCtrl.text,
+                );
+                Navigator.of(dialogContext).pop(project);
+              } catch (e) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      _t(
+                        context,
+                        'Import fehlgeschlagen: Code oder Paket ungültig.',
+                        'Import failed: invalid code or bundle.',
+                      ),
+                    ),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+              }
+            },
+            child: Text(_t(context, 'Importieren', 'Import')),
+          ),
+        ],
+      ),
+    );
+    bundleCtrl.dispose();
+    codeCtrl.dispose();
+    if (imported == null || !mounted) return;
+    setState(() {
+      _projects.add(imported);
+    });
+    _scheduleAutoSave();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          _t(
+            context,
+            '„${imported.title}“ importiert.',
+            'Imported "${imported.title}".',
+          ),
+        ),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   Future<void> _showGitHubImportDialog() async {
@@ -1054,27 +1147,27 @@ class _AppShellState extends State<AppShell> {
                     NavigationRailDestination(
                       icon: const Icon(Icons.dashboard_outlined),
                       selectedIcon: const Icon(Icons.dashboard_rounded),
-                      label: Text(_t(context, 'Übersicht', 'Overview')),
+                      label: Text(_tabLabel(context, 'overview', 'Übersicht', 'Overview')),
                     ),
                     NavigationRailDestination(
                       icon: const Icon(Icons.folder_outlined),
                       selectedIcon: const Icon(Icons.folder_rounded),
-                      label: Text(_t(context, 'Projekte', 'Projects')),
+                      label: Text(_tabLabel(context, 'projects', 'Projekte', 'Projects')),
                     ),
                     NavigationRailDestination(
                       icon: const Icon(Icons.inventory_2_outlined),
                       selectedIcon: const Icon(Icons.inventory_2_rounded),
-                      label: Text(_t(context, 'Vorrat', 'Inventory')),
+                      label: Text(_tabLabel(context, 'inventory', 'Vorrat', 'Inventory')),
                     ),
                     NavigationRailDestination(
                       icon: const Icon(Icons.shopping_basket_outlined),
                       selectedIcon: const Icon(Icons.shopping_basket_rounded),
-                      label: Text(_t(context, 'Einkauf', 'Shopping')),
+                      label: Text(_tabLabel(context, 'shopping', 'Einkauf', 'Shopping')),
                     ),
                     NavigationRailDestination(
                       icon: const Icon(Icons.description_outlined),
                       selectedIcon: const Icon(Icons.description_rounded),
-                      label: Text(_t(context, 'Vorlagen', 'Templates')),
+                      label: Text(_tabLabel(context, 'templates', 'Vorlagen', 'Templates')),
                     ),
                     NavigationRailDestination(
                       icon: const Icon(Icons.tune_rounded),
@@ -1103,27 +1196,27 @@ class _AppShellState extends State<AppShell> {
                 NavigationDestination(
                   icon: const Icon(Icons.dashboard_outlined),
                   selectedIcon: const Icon(Icons.dashboard_rounded),
-                  label: _t(context, 'Übersicht', 'Overview'),
+                  label: _tabLabel(context, 'overview', 'Übersicht', 'Overview'),
                 ),
                 NavigationDestination(
                   icon: const Icon(Icons.folder_outlined),
                   selectedIcon: const Icon(Icons.folder_rounded),
-                  label: _t(context, 'Projekte', 'Projects'),
+                  label: _tabLabel(context, 'projects', 'Projekte', 'Projects'),
                 ),
                 NavigationDestination(
                   icon: const Icon(Icons.inventory_2_outlined),
                   selectedIcon: const Icon(Icons.inventory_2_rounded),
-                  label: _t(context, 'Vorrat', 'Inventory'),
+                  label: _tabLabel(context, 'inventory', 'Vorrat', 'Inventory'),
                 ),
                 NavigationDestination(
                   icon: const Icon(Icons.shopping_basket_outlined),
                   selectedIcon: const Icon(Icons.shopping_basket_rounded),
-                  label: _t(context, 'Einkauf', 'Shopping'),
+                  label: _tabLabel(context, 'shopping', 'Einkauf', 'Shopping'),
                 ),
                 NavigationDestination(
                   icon: const Icon(Icons.description_outlined),
                   selectedIcon: const Icon(Icons.description_rounded),
-                  label: _t(context, 'Vorlagen', 'Templates'),
+                  label: _tabLabel(context, 'templates', 'Vorlagen', 'Templates'),
                 ),
                 NavigationDestination(
                   icon: const Icon(Icons.tune_rounded),
@@ -1176,6 +1269,83 @@ class _OverviewPageState extends State<OverviewPage> {
       await widget.store.saveOverviewLayout(updated);
       if (mounted) setState(() {});
     }
+  }
+
+  Future<void> _editWorkbenchBranding() async {
+    final titleCtrl = TextEditingController(
+      text: widget.store.customization.workbenchTitle ??
+          _t(context, 'Deine Werkbank', 'Your Workbench'),
+    );
+    final subtitleCtrl = TextEditingController(
+      text: widget.store.customization.workbenchSubtitle ??
+          _t(
+            context,
+            'Ein ruhiger Überblick über das, woran du gerade tüftelst.',
+            'A calm overview of what you are currently crafting.',
+          ),
+    );
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_t(context, 'Bereich umbenennen', 'Rename workspace')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: titleCtrl,
+              decoration: InputDecoration(
+                labelText: _t(context, 'Titel (z. B. Mein Schreibtisch)', 'Title'),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: subtitleCtrl,
+              maxLines: 2,
+              decoration: InputDecoration(
+                labelText: _t(context, 'Untertitel', 'Subtitle'),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              await widget.store.saveWorkspaceCustomization(
+                widget.store.customization.copyWith(
+                  clearWorkbenchTitle: true,
+                  clearWorkbenchSubtitle: true,
+                ),
+              );
+              if (dialogContext.mounted) Navigator.of(dialogContext).pop(true);
+            },
+            child: Text(_t(context, 'Standard', 'Reset')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(_t(context, 'Abbrechen', 'Cancel')),
+          ),
+          FilledButton(
+            onPressed: () async {
+              final t = titleCtrl.text.trim();
+              final s = subtitleCtrl.text.trim();
+              await widget.store.saveWorkspaceCustomization(
+                widget.store.customization.copyWith(
+                  workbenchTitle: t.isEmpty ? null : t,
+                  clearWorkbenchTitle: t.isEmpty,
+                  workbenchSubtitle: s.isEmpty ? null : s,
+                  clearWorkbenchSubtitle: s.isEmpty,
+                ),
+              );
+              if (dialogContext.mounted) Navigator.of(dialogContext).pop(true);
+            },
+            child: Text(_t(context, 'Speichern', 'Save')),
+          ),
+        ],
+      ),
+    );
+    titleCtrl.dispose();
+    subtitleCtrl.dispose();
+    if (saved == true && mounted) setState(() {});
   }
 
   Widget _buildSection(String id) {
@@ -1345,9 +1515,33 @@ class _OverviewPageState extends State<OverviewPage> {
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      _t(context, 'Deine Werkbank', 'Your Workbench'),
-                      style: Theme.of(context).textTheme.headlineMedium,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: _editWorkbenchBranding,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                widget.store.customization.workbenchTitle ??
+                                    _t(context, 'Deine Werkbank', 'Your Workbench'),
+                                style: Theme.of(context).textTheme.headlineMedium,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Icon(
+                              Icons.edit_outlined,
+                              size: 18,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withValues(alpha: 0.7),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                   IconButton.filledTonal(
@@ -1358,18 +1552,23 @@ class _OverviewPageState extends State<OverviewPage> {
                 ],
               ),
               const SizedBox(height: 6),
-              Text(
-                _t(
-                  context,
-                  'Ein ruhiger Überblick über das, woran du gerade tüftelst.',
-                  'A calm overview of what you are currently crafting.',
+              InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: _editWorkbenchBranding,
+                child: Text(
+                  widget.store.customization.workbenchSubtitle ??
+                      _t(
+                        context,
+                        'Ein ruhiger Überblick über das, woran du gerade tüftelst.',
+                        'A calm overview of what you are currently crafting.',
+                      ),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .onSurface
+                            .withValues(alpha: 0.78),
+                      ),
                 ),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .onSurface
-                          .withValues(alpha: 0.78),
-                    ),
               ),
               const SizedBox(height: 14),
               Wrap(
@@ -1630,6 +1829,14 @@ class _ProjectsPageState extends State<ProjectsPage> {
                   label: Text(_t(context, 'Synchronisieren', 'Sync')),
                 ),
               ),
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: OutlinedButton.icon(
+                onPressed: () => widget.onAction('Per Projekt-Code'),
+                icon: const Icon(Icons.key_rounded, size: 18),
+                label: Text(_t(context, 'Code-Import', 'Code Import')),
+              ),
+            ),
             OutlinedButton.icon(
               onPressed: () => widget.onAction('Aus GitHub'),
               icon: const Icon(Icons.code_rounded),
@@ -1693,7 +1900,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
                 value: null,
                 child: Text(_t(context, 'Alle', 'All')),
               ),
-              ..._craftCategories.map(
+              ...widget.store.customization.categories.map(
                 (c) => DropdownMenuItem<String?>(
                   value: c,
                   child: Text(c),
@@ -1762,6 +1969,8 @@ class InventoryPage extends StatefulWidget {
     required this.onMaterialDeleted,
     required this.onMaterialEdited,
     this.currentUserId,
+    this.categories = _craftCategories,
+    this.units = _commonUnits,
     super.key,
   });
 
@@ -1772,6 +1981,8 @@ class InventoryPage extends StatefulWidget {
   final void Function(CraftMaterial) onMaterialDeleted;
   final void Function(CraftMaterial) onMaterialEdited;
   final String? currentUserId;
+  final List<String> categories;
+  final List<String> units;
 
   bool get _canEdit => true;
 
@@ -1781,6 +1992,7 @@ class InventoryPage extends StatefulWidget {
 
 class _InventoryPageState extends State<InventoryPage> {
   String? _categoryFilter;
+  bool _groupByLocation = false;
 
   @override
   void initState() {
@@ -1799,6 +2011,8 @@ class _InventoryPageState extends State<InventoryPage> {
       builder: (_) => _MaterialEditorDialog(
         title: 'Material hinzufügen',
         buttonText: 'Hinzufügen',
+        categories: widget.categories,
+        units: widget.units,
       ),
     );
     if (result != null) {
@@ -1828,7 +2042,9 @@ class _InventoryPageState extends State<InventoryPage> {
         ),
         const SizedBox(height: 6),
         DropdownButtonFormField<String?>(
-          initialValue: _categoryFilter,
+          initialValue: widget.categories.contains(_categoryFilter)
+              ? _categoryFilter
+              : null,
           decoration: InputDecoration(
             labelText: _t(context, 'Nach Kategorie filtern', 'Filter by category'),
             border: const OutlineInputBorder(),
@@ -1838,17 +2054,23 @@ class _InventoryPageState extends State<InventoryPage> {
               value: null,
               child: Text(_t(context, 'Alle', 'All')),
             ),
-            ...const [
-              'Allgemein',
-              'Holz',
-              'Nähen',
-              'Werkstatt',
-              'Elektronik',
-            ].map((c) => DropdownMenuItem<String?>(value: c, child: Text(c))),
+            ...widget.categories.map(
+              (c) => DropdownMenuItem<String?>(value: c, child: Text(c)),
+            ),
           ],
           onChanged: (v) => setState(() => _categoryFilter = v),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilterChip(
+            avatar: const Icon(Icons.location_on_outlined, size: 16),
+            label: Text(_t(context, 'Nach Lagerort gruppieren', 'Group by location')),
+            selected: _groupByLocation,
+            onSelected: (v) => setState(() => _groupByLocation = v),
+          ),
+        ),
+        const SizedBox(height: 12),
         if (_filteredMaterials.isEmpty)
           _EmptyStateCard(
             icon: Icons.inventory_2_outlined,
@@ -1858,7 +2080,45 @@ class _InventoryPageState extends State<InventoryPage> {
               'No materials yet. Add some!',
             ),
           )
-        else
+        else if (_groupByLocation) ...[
+          for (final entry in _groupedByLocation(_filteredMaterials).entries) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 10, bottom: 6),
+              child: Row(
+                children: [
+                  const Icon(Icons.inventory_rounded, size: 16, color: _muted),
+                  const SizedBox(width: 6),
+                  Text(
+                    entry.key,
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(color: _muted),
+                  ),
+                ],
+              ),
+            ),
+            ...entry.value.map((material) {
+              final reserved = widget.projects.fold<double>(
+                0,
+                (sum, p) => sum +
+                    p.materials
+                        .where((u) => u.materialId == material.id)
+                        .fold<double>(0, (s, u) => s + u.quantity),
+              );
+              return _StockRow(
+                material: material,
+                reserved: reserved,
+                onEdit: widget._canEdit
+                    ? () => _showEditMaterialDialog(material)
+                    : null,
+                onDelete: widget._canEdit
+                    ? () => widget.onMaterialDeleted(material)
+                    : null,
+              );
+            }),
+          ],
+        ] else
           ..._filteredMaterials.map((material) {
             final reserved = widget.projects.fold<double>(
               0,
@@ -1882,6 +2142,19 @@ class _InventoryPageState extends State<InventoryPage> {
     );
   }
 
+  Map<String, List<CraftMaterial>> _groupedByLocation(
+    List<CraftMaterial> items,
+  ) {
+    final grouped = <String, List<CraftMaterial>>{};
+    for (final m in items) {
+      final loc = m.location.trim().isEmpty || m.location.trim() == '-'
+          ? _t(context, 'Ohne Lagerort', 'No location')
+          : m.location.trim();
+      grouped.putIfAbsent(loc, () => []).add(m);
+    }
+    return grouped;
+  }
+
   Future<void> _showEditMaterialDialog(CraftMaterial material) async {
     final result = await showDialog<CraftMaterial>(
       context: context,
@@ -1889,6 +2162,8 @@ class _InventoryPageState extends State<InventoryPage> {
         title: 'Material bearbeiten',
         buttonText: 'Speichern',
         initial: material,
+        categories: widget.categories,
+        units: widget.units,
       ),
     );
     if (result != null) {
@@ -1904,11 +2179,15 @@ class _MaterialEditorDialog extends StatefulWidget {
     required this.title,
     required this.buttonText,
     this.initial,
+    this.categories = _craftCategories,
+    this.units = _commonUnits,
   });
 
   final String title;
   final String buttonText;
   final CraftMaterial? initial;
+  final List<String> categories;
+  final List<String> units;
 
   @override
   State<_MaterialEditorDialog> createState() => _MaterialEditorDialogState();
@@ -2054,7 +2333,7 @@ class _MaterialEditorDialogState extends State<_MaterialEditorDialog> {
             Wrap(
               spacing: 6,
               runSpacing: 4,
-              children: _commonUnits
+              children: widget.units
                   .map(
                     (u) => ChoiceChip(
                       label: Text(u, style: const TextStyle(fontSize: 11)),
@@ -2076,12 +2355,15 @@ class _MaterialEditorDialogState extends State<_MaterialEditorDialog> {
             ),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
-              initialValue: category,
+              initialValue: widget.categories.contains(category)
+                  ? category
+                  : widget.categories.first,
               decoration: const InputDecoration(labelText: 'Kategorie'),
-              items: _craftCategories
+              items: widget.categories
                   .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                   .toList(),
-              onChanged: (v) => setState(() => category = v ?? 'Allgemein'),
+              onChanged: (v) =>
+                  setState(() => category = v ?? widget.categories.first),
             ),
             const SizedBox(height: 8),
             TextField(
@@ -3091,6 +3373,13 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
         const SizedBox(height: 12),
         _PalettePickerCard(
+          store: widget.store,
+          onChanged: () {
+            if (mounted) setState(() {});
+          },
+        ),
+        const SizedBox(height: 12),
+        _WorkspaceCustomizationCard(
           store: widget.store,
           onChanged: () {
             if (mounted) setState(() {});
@@ -5386,6 +5675,260 @@ class _EmptyStateCard extends StatelessWidget {
                 label: Text(actionLabel!),
               ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _WorkspaceCustomizationCard extends StatelessWidget {
+  const _WorkspaceCustomizationCard({
+    required this.store,
+    required this.onChanged,
+  });
+
+  final ProjectStore store;
+  final VoidCallback onChanged;
+
+  Future<void> _promptAdd(
+    BuildContext context, {
+    required String title,
+    required String hint,
+    required Future<void> Function(String) onAdd,
+  }) async {
+    final ctrl = TextEditingController();
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: InputDecoration(hintText: hint),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(_t(context, 'Abbrechen', 'Cancel')),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(ctrl.text.trim()),
+            child: Text(_t(context, 'Hinzufügen', 'Add')),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (value != null && value.isNotEmpty) {
+      await onAdd(value);
+      onChanged();
+    }
+  }
+
+  Future<void> _editTabLabels(BuildContext context) async {
+    final current = store.customization.tabLabels;
+    final overviewCtrl = TextEditingController(
+      text: current['overview'] ?? _t(context, 'Übersicht', 'Overview'),
+    );
+    final projectsCtrl = TextEditingController(
+      text: current['projects'] ?? _t(context, 'Projekte', 'Projects'),
+    );
+    final inventoryCtrl = TextEditingController(
+      text: current['inventory'] ?? _t(context, 'Vorrat', 'Inventory'),
+    );
+    final shoppingCtrl = TextEditingController(
+      text: current['shopping'] ?? _t(context, 'Einkauf', 'Shopping'),
+    );
+    final templatesCtrl = TextEditingController(
+      text: current['templates'] ?? _t(context, 'Vorlagen', 'Templates'),
+    );
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_t(context, 'Tab-Namen anpassen', 'Customize tab names')),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: overviewCtrl,
+                decoration: InputDecoration(
+                  labelText: _t(context, 'Start-Tab', 'Overview tab'),
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: projectsCtrl,
+                decoration: InputDecoration(
+                  labelText: _t(context, 'Projekte-Tab', 'Projects tab'),
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: inventoryCtrl,
+                decoration: InputDecoration(
+                  labelText: _t(context, 'Vorrat-Tab', 'Inventory tab'),
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: shoppingCtrl,
+                decoration: InputDecoration(
+                  labelText: _t(context, 'Einkauf-Tab', 'Shopping tab'),
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: templatesCtrl,
+                decoration: InputDecoration(
+                  labelText: _t(context, 'Vorlagen-Tab', 'Templates tab'),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              await store.saveWorkspaceCustomization(
+                store.customization.copyWith(tabLabels: const {}),
+              );
+              if (dialogContext.mounted) Navigator.of(dialogContext).pop(true);
+            },
+            child: Text(_t(context, 'Standard', 'Reset')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(_t(context, 'Abbrechen', 'Cancel')),
+          ),
+          FilledButton(
+            onPressed: () async {
+              await store.saveWorkspaceCustomization(
+                store.customization.copyWith(
+                  tabLabels: {
+                    if (overviewCtrl.text.trim().isNotEmpty)
+                      'overview': overviewCtrl.text.trim(),
+                    if (projectsCtrl.text.trim().isNotEmpty)
+                      'projects': projectsCtrl.text.trim(),
+                    if (inventoryCtrl.text.trim().isNotEmpty)
+                      'inventory': inventoryCtrl.text.trim(),
+                    if (shoppingCtrl.text.trim().isNotEmpty)
+                      'shopping': shoppingCtrl.text.trim(),
+                    if (templatesCtrl.text.trim().isNotEmpty)
+                      'templates': templatesCtrl.text.trim(),
+                  },
+                ),
+              );
+              if (dialogContext.mounted) Navigator.of(dialogContext).pop(true);
+            },
+            child: Text(_t(context, 'Speichern', 'Save')),
+          ),
+        ],
+      ),
+    );
+    overviewCtrl.dispose();
+    projectsCtrl.dispose();
+    inventoryCtrl.dispose();
+    shoppingCtrl.dispose();
+    templatesCtrl.dispose();
+    if (saved == true) onChanged();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = store.customization;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.tune_rounded,
+                    color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _t(context, 'Arbeitsbereich & Kategorien', 'Workspace & categories'),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                OutlinedButton(
+                  onPressed: () => _editTabLabels(context),
+                  child: Text(_t(context, 'Tab-Namen', 'Tab names')),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              _t(context, 'Kategorien', 'Categories'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                ...c.categories.map(
+                  (cat) => InputChip(
+                    label: Text(cat),
+                    onDeleted: c.categories.length > 1
+                        ? () async {
+                            await store.removeCategory(cat);
+                            onChanged();
+                          }
+                        : null,
+                  ),
+                ),
+                ActionChip(
+                  avatar: const Icon(Icons.add_rounded, size: 16),
+                  label: Text(_t(context, 'Kategorie', 'Category')),
+                  onPressed: () => _promptAdd(
+                    context,
+                    title: _t(context, 'Neue Kategorie', 'New category'),
+                    hint: _t(context, 'z. B. 3D-Druck', 'e.g. 3D Printing'),
+                    onAdd: store.addCategory,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              _t(context, 'Einheiten', 'Units'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                ...c.units.map(
+                  (u) => InputChip(
+                    label: Text(u),
+                    onDeleted: c.units.length > 1
+                        ? () async {
+                            await store.removeUnit(u);
+                            onChanged();
+                          }
+                        : null,
+                  ),
+                ),
+                ActionChip(
+                  avatar: const Icon(Icons.add_rounded, size: 16),
+                  label: Text(_t(context, 'Einheit', 'Unit')),
+                  onPressed: () => _promptAdd(
+                    context,
+                    title: _t(context, 'Neue Einheit', 'New unit'),
+                    hint: _t(context, 'z. B. Spule', 'e.g. Spool'),
+                    onAdd: store.addUnit,
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),

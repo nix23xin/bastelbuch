@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -241,6 +242,116 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
     );
   }
 
+  String _generateProjectCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    final rand = Random.secure();
+    String pick(int len) =>
+        List.generate(len, (_) => chars[rand.nextInt(chars.length)]).join();
+    return '${pick(4)}-${pick(4)}';
+  }
+
+  Future<void> _shareWithProjectCode() async {
+    var code = widget.store.customization.projectShareCodes[_project.id] ?? '';
+    if (code.isEmpty) {
+      code = _generateProjectCode();
+      await widget.store.setProjectShareCode(_project.id, code);
+    }
+    var bundle = ProjectStore.exportEncryptedProjectBundle(_project, code);
+    HapticFeedback.selectionClick();
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(_dpT(context, 'Projekt mit Code teilen', 'Share with project code')),
+          content: SizedBox(
+            width: 480,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _dpT(
+                    context,
+                    'Dein Hauptschlüssel bleibt geheim – Freunde entschlüsseln nur dieses eine Projekt.',
+                    'Your main recovery key stays private – friends only unlock this project.',
+                  ),
+                  style: const TextStyle(fontSize: 12, color: _dpMuted),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SelectableText(
+                        '${_dpT(context, 'Projekt-Code', 'Project code')}: $code',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: _dpT(context, 'Code kopieren', 'Copy code'),
+                      icon: const Icon(Icons.copy_rounded, size: 18),
+                      onPressed: () async {
+                        await Clipboard.setData(ClipboardData(text: code));
+                      },
+                    ),
+                    IconButton(
+                      tooltip: _dpT(context, 'Neuer Code', 'New code'),
+                      icon: const Icon(Icons.refresh_rounded, size: 18),
+                      onPressed: () async {
+                        final next = _generateProjectCode();
+                        await widget.store.setProjectShareCode(_project.id, next);
+                        setDialogState(() {
+                          code = next;
+                          bundle = ProjectStore.exportEncryptedProjectBundle(
+                            _project,
+                            code,
+                          );
+                        });
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  constraints: const BoxConstraints(maxHeight: 140),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: _dpCanvas,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: _dpLine),
+                  ),
+                  child: SingleChildScrollView(
+                    child: SelectableText(
+                      bundle,
+                      style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(_dpT(context, 'Schließen', 'Close')),
+            ),
+            FilledButton.icon(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: bundle));
+                if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+              },
+              icon: const Icon(Icons.copy_all_rounded, size: 18),
+              label: Text(_dpT(context, 'Paket kopieren', 'Copy bundle')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _loadActivity() async {
     final comments = await widget.store.loadComments(_project.id);
     final notes = await widget.store.loadNotes(_project.id);
@@ -401,6 +512,11 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
             overflow: TextOverflow.ellipsis,
           ),
           actions: [
+            IconButton(
+              icon: const Icon(Icons.share_outlined),
+              tooltip: _dpT(context, 'Mit Projekt-Code teilen', 'Share with project code'),
+              onPressed: _shareWithProjectCode,
+            ),
             IconButton(
               icon: const Icon(Icons.description_outlined),
               tooltip: _dpT(context, 'Bauanleitung exportieren', 'Export guide'),
