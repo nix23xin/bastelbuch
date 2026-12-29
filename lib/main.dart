@@ -3162,9 +3162,6 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _startLocalAuthCallbackServer(String email) async {
-    if (!(Platform.isMacOS || Platform.isWindows || Platform.isLinux)) {
-      return;
-    }
     await _localAuthServer?.close(force: true);
     _localAuthServer = null;
     try {
