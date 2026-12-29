@@ -818,4 +818,50 @@ void main() {
     expect(find.text('Ölen'), findsOneWidget);
     expect(find.text('50%'), findsOneWidget);
   });
+
+  testWidgets('ProjectsPage passt ohne Overflow auf schmale Handys (360px)',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final projects = [
+      CraftProject(
+        id: 'mob-1',
+        title: 'Schlüsselbrett',
+        status: ProjectStatus.inWork,
+        category: 'Holz',
+        tags: const ['Flur', 'Eiche'],
+        steps: const [ProjectStep(title: 'Schleifen', isDone: true)],
+        counterValue: 3,
+      ),
+    ];
+
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('de'),
+      supportedLocales: const [Locale('de'), Locale('en')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      home: Scaffold(
+        body: ProjectsPage(
+          onAction: (_) {},
+          projects: projects,
+          onProjectDeleted: (_) async => false,
+          onProjectStatusChanged: (_) {},
+          onStepToggled: (_) {},
+          materials: const [],
+          onMaterialAssigned: (_) async {},
+          store: ProjectStore(),
+          onSyncNow: () {},
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Projekte'), findsOneWidget);
+    expect(find.text('Code-Import'), findsOneWidget);
+    expect(find.text('GitHub Import'), findsOneWidget);
+    expect(find.text('Schlüsselbrett'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

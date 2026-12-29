@@ -571,6 +571,19 @@ class _AppShellState extends State<AppShell> {
       return;
     }
 
+    if (widget.cloudSync.currentUserId == null) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Bitte zuerst unter Einstellungen → Cloud-Konto & Freigaben anmelden.',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     final result = await widget.store.syncProjectsWithConflicts();
     var finalProjects = result.merged;
 
@@ -587,35 +600,47 @@ class _AppShellState extends State<AppShell> {
           final keepLocal = choices[p.id] ?? true;
           return keepLocal ? conflict.local : conflict.cloud;
         }).toList();
-        await widget.store.saveProjects(finalProjects);
       }
+    }
+
+    // Zusammengeführten Stand IMMER zurück in die Cloud laden, wenn lokal
+    // Projekte vorhanden sind (sonst sieht das zweite Gerät 0 Projekte!).
+    final downloadError = widget.cloudSync.lastError;
+    String? uploadError;
+    if (finalProjects.isNotEmpty) {
+      await widget.store.saveProjects(finalProjects);
+      uploadError = widget.cloudSync.lastError;
     }
 
     if (!mounted) return;
     // Verschlüsselter Foto-Sync über Supabase Storage (falls angemeldet)
-    if (widget.cloudSync.currentUserId != null) {
-      try {
-        final supportDir = await getApplicationSupportDirectory();
-        final photoCacheDir = '${supportDir.path}/synced_photos';
-        final withPhotos = await widget.cloudSync.syncProjectPhotos(
-          finalProjects,
-          recoveryKey: widget.store.getRecoveryKey(),
-          cacheDirPath: photoCacheDir,
-        );
-        finalProjects = withPhotos;
+    try {
+      final supportDir = await getApplicationSupportDirectory();
+      final photoCacheDir = '${supportDir.path}/synced_photos';
+      final withPhotos = await widget.cloudSync.syncProjectPhotos(
+        finalProjects,
+        recoveryKey: widget.store.getRecoveryKey(),
+        cacheDirPath: photoCacheDir,
+      );
+      finalProjects = withPhotos;
+      if (finalProjects.isNotEmpty) {
         await widget.store.saveProjects(finalProjects);
-      } catch (_) {
-        // Foto-Sync-Fehler blockiert Projekt-Sync nicht
       }
+    } catch (_) {
+      // Foto-Sync-Fehler blockiert Projekt-Sync nicht
     }
+
     if (!mounted) return;
     setState(() => _projects = finalProjects);
+    final syncError = uploadError ?? downloadError;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          result.conflicts.isEmpty
-              ? 'Synchronisation abgeschlossen (${finalProjects.length} Projekte).'
-              : 'Synchronisation abgeschlossen (${result.conflicts.length} Konflikt(e) gelöst).',
+          syncError != null
+              ? 'Sync fehlgeschlagen: $syncError'
+              : (result.conflicts.isEmpty
+                  ? 'Synchronisation abgeschlossen (${finalProjects.length} Projekte).'
+                  : 'Synchronisation abgeschlossen (${result.conflicts.length} Konflikt(e) gelöst).'),
         ),
         behavior: SnackBarBehavior.floating,
       ),
@@ -2183,83 +2208,122 @@ class _ProjectsPageState extends State<ProjectsPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Row(
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      _t(context, 'Projekte', 'Projects'),
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .headlineMedium
-                                          ?.copyWith(fontWeight: FontWeight.w900),
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final titleRow = Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    _t(context, 'Projekte', 'Projects'),
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .headlineMedium
+                                        ?.copyWith(fontWeight: FontWeight.w900),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: _ink,
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: borderStrong,
+                                      width: 1.5,
                                     ),
                                   ),
-                                  const SizedBox(width: 8),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 3,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: _ink,
-                                      borderRadius: BorderRadius.circular(999),
-                                      border: Border.all(
-                                        color: borderStrong,
-                                        width: 1.5,
-                                      ),
-                                    ),
-                                    child: Text(
-                                      '${filtered.length}',
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w900,
-                                        fontFeatures: [
-                                          FontFeature.tabularFigures()
-                                        ],
-                                      ),
+                                  child: Text(
+                                    '${filtered.length}',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w900,
+                                      fontFeatures: [
+                                        FontFeature.tabularFigures()
+                                      ],
                                     ),
                                   ),
-                                ],
-                              ),
-                            ),
-                            if (widget.onSyncNow != null &&
-                                widget.store.syncEnabled &&
-                                widget.store.cloudSync.isConfigured)
-                              Padding(
-                                padding: const EdgeInsets.only(right: 8),
-                                child: OutlinedButton.icon(
+                                ),
+                              ],
+                            );
+
+                            final actionButtons = <Widget>[
+                              if (widget.onSyncNow != null &&
+                                  widget.store.syncEnabled &&
+                                  widget.store.cloudSync.isConfigured)
+                                OutlinedButton.icon(
                                   onPressed: widget.onSyncNow,
-                                  icon: const Icon(Icons.sync_rounded),
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 8,
+                                    ),
+                                  ),
+                                  icon: const Icon(Icons.sync_rounded, size: 18),
                                   label: Text(
                                       _t(context, 'Synchronisieren', 'Sync')),
                                 ),
-                              ),
-                            Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: OutlinedButton.icon(
+                              OutlinedButton.icon(
                                 onPressed: () =>
                                     widget.onAction('Per Projekt-Code'),
+                                style: OutlinedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
+                                ),
                                 icon: const Icon(Icons.key_rounded, size: 18),
                                 label: Text(
                                     _t(context, 'Code-Import', 'Code Import')),
                               ),
-                            ),
-                            OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(
-                                backgroundColor: const Color(0xFFFFB800),
-                                foregroundColor: _ink,
-                                side: BorderSide(color: borderStrong, width: 2),
+                              OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  backgroundColor: const Color(0xFFFFB800),
+                                  foregroundColor: _ink,
+                                  side: BorderSide(color: borderStrong, width: 2),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
+                                ),
+                                onPressed: () => widget.onAction('Aus GitHub'),
+                                icon: const Icon(Icons.code_rounded, size: 18),
+                                label: Text(_t(
+                                    context, 'GitHub Import', 'GitHub Import')),
                               ),
-                              onPressed: () => widget.onAction('Aus GitHub'),
-                              icon: const Icon(Icons.code_rounded),
-                              label: Text(_t(
-                                  context, 'GitHub Import', 'GitHub Import')),
-                            ),
-                          ],
+                            ];
+
+                            if (constraints.maxWidth >= 640) {
+                              return Row(
+                                children: [
+                                  Expanded(child: titleRow),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: actionButtons,
+                                  ),
+                                ],
+                              );
+                            }
+
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                titleRow,
+                                const SizedBox(height: 10),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: actionButtons,
+                                ),
+                              ],
+                            );
+                          },
                         ),
                         if (widget.projects.isNotEmpty) ...[
                           const SizedBox(height: 10),
@@ -5855,15 +5919,19 @@ class _ProjectCard extends StatelessWidget {
                     ),
                     child: Row(
                       children: [
-                        Text(
-                          '$doneSteps/${project.steps.length} ${_t(context, 'erledigt', 'done')}',
-                          style:
-                              Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures()
-                                    ],
-                                  ),
+                        Flexible(
+                          child: Text(
+                            '$doneSteps/${project.steps.length} ${_t(context, 'erledigt', 'done')}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style:
+                                Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures()
+                                      ],
+                                    ),
+                          ),
                         ),
                         if (project.counterValue > 0) ...[
                           const SizedBox(width: 6),

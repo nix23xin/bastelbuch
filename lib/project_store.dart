@@ -1256,6 +1256,7 @@ class ProjectStore extends ChangeNotifier {
 
     // Neueste Version pro Projekt-ID über alle Geräte sammeln
     final cloudById = <String, CraftProject>{};
+    var undecryptable = 0;
     for (final row in cloudRows) {
       final raw = row['encrypted_data'];
       if (raw is! String || raw.isEmpty) continue;
@@ -1276,12 +1277,16 @@ class ProjectStore extends ChangeNotifier {
           }
         }
       } catch (_) {
-        // Zeile nicht entschlüsselbar / ungültig – überspringen
+        undecryptable++;
       }
     }
 
     final cloudProjects = cloudById.values.toList();
     if (cloudProjects.isEmpty) {
+      if (undecryptable > 0) {
+        _cloudSync.lastError =
+            'Cloud-Daten konnten nicht entschlüsselt werden – prüfe deinen Wiederherstellungsschlüssel.';
+      }
       return SyncResult(merged: localProjects, conflicts: const []);
     }
 
@@ -2496,16 +2501,21 @@ class CloudSyncService {
     }
   }
 
+  /// Letzter Cloud-Sync-Fehler (null, wenn der letzte Aufruf erfolgreich war).
+  String? lastError;
+
   /// Lädt verschlüsselte Projektdaten eines anderen Geräts zum Abgleich.
   Future<List<Map<String, dynamic>>> downloadAllProjects() async {
     if (!isConfigured) return [];
+    lastError = null;
     try {
       final response = await _supabase
           .from(_projectsTable)
           .select('encrypted_data, device_id, updated_at')
           .order('updated_at', ascending: false);
       return List<Map<String, dynamic>>.from(response);
-    } catch (_) {
+    } catch (e) {
+      lastError = 'Download fehlgeschlagen: $e';
       return [];
     }
   }
@@ -2569,43 +2579,64 @@ class CloudSyncService {
   /// Hochladen verschlüsselter Projektdaten in die Cloud.
   Future<void> uploadProjects(String encryptedData) async {
     if (!isConfigured) return;
+    lastError = null;
     try {
+      final uid = currentUserId;
+      if (uid == null) {
+        lastError = 'Nicht angemeldet – bitte zuerst im Cloud-Konto anmelden.';
+        return;
+      }
       final deviceId = await this.deviceId();
       await _supabase.from(_projectsTable).upsert({
         'id': deviceId,
         'device_id': deviceId,
+        'owner_id': uid,
         'encrypted_data': encryptedData,
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       });
-    } catch (_) {
-      // Cloud-Upload fehlgeschlagen – lokale Daten bleiben bestehen
+    } catch (e) {
+      lastError = 'Upload fehlgeschlagen: $e';
     }
   }
 
   /// Hochladen verschlüsselter Materialdaten in die Cloud.
   Future<void> uploadMaterials(String encryptedData) async {
     if (!isConfigured) return;
+    lastError = null;
     try {
+      final uid = currentUserId;
+      if (uid == null) {
+        lastError = 'Nicht angemeldet – bitte zuerst im Cloud-Konto anmelden.';
+        return;
+      }
       final deviceId = await this.deviceId();
       await _supabase.from(_materialsTable).upsert({
         'id': deviceId,
         'device_id': deviceId,
+        'owner_id': uid,
         'encrypted_data': encryptedData,
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       });
-    } catch (_) {
-      // Cloud-Upload fehlgeschlagen – lokale Daten bleiben bestehen
+    } catch (e) {
+      lastError = 'Material-Upload fehlgeschlagen: $e';
     }
   }
 
   /// Hochladen verschlüsselter Vorlagendaten in die Cloud.
   Future<void> uploadTemplates(String encryptedData) async {
     if (!isConfigured) return;
+    lastError = null;
     try {
+      final uid = currentUserId;
+      if (uid == null) {
+        lastError = 'Nicht angemeldet – bitte zuerst im Cloud-Konto anmelden.';
+        return;
+      }
       final deviceId = await this.deviceId();
       await _supabase.from(_templatesTable).upsert({
         'id': deviceId,
         'device_id': deviceId,
+        'owner_id': uid,
         'encrypted_data': encryptedData,
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       });
