@@ -24,11 +24,35 @@ void main() {
   );
 }
 
-const _ink = Color(0xFF203842);
-const _blue = Color(0xFF315D6E);
-const _blueWash = Color(0xFFE2ECEF);
-const _line = Color(0xFFD8E1E1);
-const _muted = Color(0xFF64777D);
+const _ink = Color(0xFF111827);
+const _blue = Color(0xFF0066FF);
+const _blueWash = Color(0xFFDAE1FF);
+const _line = Color(0xFFC0C6DB);
+const _muted = Color(0xFF404758);
+
+Color _statusBgColor(ProjectStatus status) {
+  switch (status) {
+    case ProjectStatus.planned:
+      return const Color(0xFFFFB800); // Sunny Amber
+    case ProjectStatus.inWork:
+      return const Color(0xFF0066FF); // Electric Blue
+    case ProjectStatus.paused:
+      return const Color(0xFFFF2E63); // Coral Pink
+    case ProjectStatus.completed:
+      return const Color(0xFF00C853); // Emerald Mint
+  }
+}
+
+Color _statusFgColor(ProjectStatus status) {
+  switch (status) {
+    case ProjectStatus.planned:
+    case ProjectStatus.completed:
+      return const Color(0xFF111827);
+    case ProjectStatus.inWork:
+    case ProjectStatus.paused:
+      return Colors.white;
+  }
+}
 
 const _craftCategories = [
   'Allgemein',
@@ -1479,198 +1503,214 @@ class _OverviewPageState extends State<OverviewPage> {
     return _PageFrame(
       children: [
         const SizedBox(height: 10),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(24),
-          child: Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Theme.of(context)
-                      .colorScheme
-                      .primaryContainer
-                      .withValues(alpha: 0.92),
-                  Theme.of(context)
-                      .colorScheme
-                      .secondaryContainer
-                      .withValues(alpha: 0.62),
-                ],
+        Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: Theme.of(context).brightness == Brightness.dark
+                ? [
+                    BoxShadow(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.28),
+                      blurRadius: 18,
+                      offset: const Offset(0, 6),
+                    ),
+                  ]
+                : const [
+                    BoxShadow(
+                      color: _ink,
+                      blurRadius: 0,
+                      offset: Offset(0, 4),
+                    ),
+                  ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(24),
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Theme.of(context).colorScheme.primary,
+                    Theme.of(context).colorScheme.secondary,
+                  ],
+                ),
+                border: Border.all(
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? Colors.white.withValues(alpha: 0.22)
+                      : _ink,
+                  width: 2,
+                ),
+                borderRadius: BorderRadius.circular(24),
               ),
-              border: Border.all(
-                color: Theme.of(context)
-                    .colorScheme
-                    .primary
-                    .withValues(alpha: 0.2),
-              ),
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: Stack(
-              children: [
-                Positioned(
-                  right: -24,
-                  top: -28,
-                  child: ExcludeSemantics(
-                    child: Container(
-                      width: 120,
-                      height: 120,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Theme.of(context)
-                            .colorScheme
-                            .primary
-                            .withValues(alpha: 0.08),
+              child: Stack(
+                children: [
+                  Positioned(
+                    right: -24,
+                    top: -28,
+                    child: ExcludeSemantics(
+                      child: Container(
+                        width: 132,
+                        height: 132,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white.withValues(alpha: 0.14),
+                        ),
                       ),
                     ),
                   ),
-                ),
-                Positioned(
-                  left: -18,
-                  bottom: -36,
-                  child: ExcludeSemantics(
-                    child: Container(
-                      width: 96,
-                      height: 96,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Theme.of(context)
-                            .colorScheme
-                            .secondary
-                            .withValues(alpha: 0.1),
+                  Positioned(
+                    left: -18,
+                    bottom: -36,
+                    child: ExcludeSemantics(
+                      child: Container(
+                        width: 108,
+                        height: 108,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: const Color(0xFFFFB800).withValues(alpha: 0.22),
+                        ),
                       ),
                     ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Semantics(
-                              button: true,
-                              hint: _t(
-                                context,
-                                'Werkbank-Titel und Untertitel bearbeiten',
-                                'Edit workspace title and subtitle',
-                              ),
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(12),
-                                onTap: _editWorkbenchBranding,
-                                child: Padding(
-                                  padding:
-                                      const EdgeInsets.symmetric(vertical: 4),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Flexible(
-                                            child: Text(
-                                              widget.store.customization
-                                                      .workbenchTitle ??
-                                                  _t(context, 'Deine Werkbank',
-                                                      'Your Workbench'),
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .headlineMedium,
+                  Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Semantics(
+                                button: true,
+                                hint: _t(
+                                  context,
+                                  'Werkbank-Titel und Untertitel bearbeiten',
+                                  'Edit workspace title and subtitle',
+                                ),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(12),
+                                  onTap: _editWorkbenchBranding,
+                                  child: Padding(
+                                    padding:
+                                        const EdgeInsets.symmetric(vertical: 4),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Flexible(
+                                              child: Text(
+                                                widget.store.customization
+                                                        .workbenchTitle ??
+                                                    _t(context, 'Deine Werkbank',
+                                                        'Your Workbench'),
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .headlineMedium
+                                                    ?.copyWith(
+                                                        color: Colors.white),
+                                              ),
                                             ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Icon(
-                                            Icons.edit_outlined,
-                                            size: 18,
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .primary
-                                                .withValues(alpha: 0.75),
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 6),
-                                      Text(
-                                        widget.store.customization
-                                                .workbenchSubtitle ??
-                                            _t(
-                                              context,
-                                              'Ein ruhiger Überblick über das, woran du gerade tüftelst.',
-                                              'A calm overview of what you are currently crafting.',
+                                            const SizedBox(width: 8),
+                                            Icon(
+                                              Icons.edit_outlined,
+                                              size: 18,
+                                              color: Colors.white
+                                                  .withValues(alpha: 0.9),
                                             ),
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodyMedium
-                                            ?.copyWith(
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .onSurface
-                                                  .withValues(alpha: 0.78),
-                                            ),
-                                      ),
-                                    ],
+                                          ],
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          widget.store.customization
+                                                  .workbenchSubtitle ??
+                                              _t(
+                                                context,
+                                                'Ein ruhiger Überblick über das, woran du gerade tüftelst.',
+                                                'A calm overview of what you are currently crafting.',
+                                              ),
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodyMedium
+                                              ?.copyWith(
+                                                color: Colors.white
+                                                    .withValues(alpha: 0.92),
+                                              ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 12),
-                          if (widget.projects.isNotEmpty) ...[
-                            _WorkshopProgressRing(
-                              progress: widget.projects.fold<double>(
-                                    0,
-                                    (sum, p) => sum + p.progress,
-                                  ) /
-                                  widget.projects.length,
+                            const SizedBox(width: 12),
+                            if (widget.projects.isNotEmpty) ...[
+                              _WorkshopProgressRing(
+                                progress: widget.projects.fold<double>(
+                                      0,
+                                      (sum, p) => sum + p.progress,
+                                    ) /
+                                    widget.projects.length,
+                                onVibrantBg: true,
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                            IconButton.filled(
+                              style: IconButton.styleFrom(
+                                backgroundColor:
+                                    Colors.white.withValues(alpha: 0.22),
+                                foregroundColor: Colors.white,
+                              ),
+                              onPressed: _customizeLayout,
+                              icon:
+                                  const Icon(Icons.dashboard_customize_outlined),
+                              tooltip: _t(
+                                  context, 'Ansicht anpassen', 'Customize view'),
                             ),
-                            const SizedBox(width: 8),
                           ],
-                          IconButton.filledTonal(
-                            onPressed: _customizeLayout,
-                            icon: const Icon(Icons.dashboard_customize_outlined),
-                            tooltip:
-                                _t(context, 'Ansicht anpassen', 'Customize view'),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          _HeroStatPill(
-                            icon: Icons.handyman_rounded,
-                            label: _t(
-                              context,
-                              '${widget.projects.length} Projekte',
-                              '${widget.projects.length} projects',
+                        ),
+                        const SizedBox(height: 14),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            _HeroStatPill(
+                              icon: Icons.handyman_rounded,
+                              label: _t(
+                                context,
+                                '${widget.projects.length} Projekte',
+                                '${widget.projects.length} projects',
+                              ),
                             ),
-                          ),
-                          _HeroStatPill(
-                            icon: Icons.check_circle_outline_rounded,
-                            label: _t(
-                              context,
-                              '${widget.projects.where((p) => p.status == ProjectStatus.completed).length} fertig',
-                              '${widget.projects.where((p) => p.status == ProjectStatus.completed).length} done',
+                            _HeroStatPill(
+                              icon: Icons.check_circle_outline_rounded,
+                              label: _t(
+                                context,
+                                '${widget.projects.where((p) => p.status == ProjectStatus.completed).length} fertig',
+                                '${widget.projects.where((p) => p.status == ProjectStatus.completed).length} done',
+                              ),
                             ),
-                          ),
-                          _HeroStatPill(
-                            icon: Icons.inventory_2_outlined,
-                            label: _t(
-                              context,
-                              '${widget.materials.length} Teile im Vorrat',
-                              '${widget.materials.length} items stocked',
+                            _HeroStatPill(
+                              icon: Icons.inventory_2_outlined,
+                              label: _t(
+                                context,
+                                '${widget.materials.length} Teile im Vorrat',
+                                '${widget.materials.length} items stocked',
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                    ],
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -5242,17 +5282,21 @@ class _ProjectCard extends StatelessWidget {
                         const SizedBox(width: 6),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 9, vertical: 3),
+                              horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.24),
+                            color: _statusBgColor(project.status),
                             borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: _ink.withValues(alpha: 0.25),
+                              width: 1,
+                            ),
                           ),
                           child: Text(
                             _statusLabel(context, project.status),
-                            style: const TextStyle(
-                              color: Colors.white,
+                            style: TextStyle(
+                              color: _statusFgColor(project.status),
                               fontSize: 11,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
                         ),
@@ -5262,12 +5306,21 @@ class _ProjectCard extends StatelessWidget {
                   Positioned(
                     bottom: 8,
                     right: 12,
-                    child: Text(
-                      '$percent%',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.45),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '$percent%',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
                       ),
                     ),
                   ),
@@ -6225,9 +6278,13 @@ class _WorkspaceCustomizationCard extends StatelessWidget {
 }
 
 class _WorkshopProgressRing extends StatelessWidget {
-  const _WorkshopProgressRing({required this.progress});
+  const _WorkshopProgressRing({
+    required this.progress,
+    this.onVibrantBg = false,
+  });
 
   final double progress;
+  final bool onVibrantBg;
 
   @override
   Widget build(BuildContext context) {
@@ -6239,26 +6296,29 @@ class _WorkshopProgressRing extends StatelessWidget {
       value: '$pct%',
       child: TweenAnimationBuilder<double>(
         tween: Tween<double>(begin: 0, end: clamped),
-        duration: const Duration(milliseconds: 650),
+        duration: const Duration(milliseconds: 520),
         curve: Curves.easeOutCubic,
         builder: (context, value, _) => SizedBox(
-          width: 56,
-          height: 56,
+          width: 58,
+          height: 58,
           child: Stack(
             alignment: Alignment.center,
             children: [
               CircularProgressIndicator(
                 value: value,
-                strokeWidth: 5,
-                backgroundColor: scheme.surface.withValues(alpha: 0.65),
-                color: scheme.primary,
+                strokeWidth: 6,
+                backgroundColor: onVibrantBg
+                    ? Colors.white.withValues(alpha: 0.26)
+                    : scheme.surface.withValues(alpha: 0.65),
+                color: onVibrantBg ? const Color(0xFFFFB800) : scheme.primary,
                 strokeCap: StrokeCap.round,
               ),
               Text(
                 '$pct%',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       fontWeight: FontWeight.w800,
-                      color: scheme.onSurface,
+                      color: onVibrantBg ? Colors.white : scheme.onSurface,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
               ),
             ],
@@ -6364,22 +6424,36 @@ class _InteractiveLiftCardState extends State<_InteractiveLiftCard> {
           onPointerCancel: (_) => setState(() => _pressed = false),
           child: AnimatedScale(
             scale: scale,
-            duration: const Duration(milliseconds: 140),
+            duration: const Duration(milliseconds: 110),
             curve: Curves.easeOutCubic,
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              margin: const EdgeInsets.only(bottom: 12),
+              duration: const Duration(milliseconds: 140),
+              curve: Curves.easeOutCubic,
+              transform: Matrix4.translationValues(
+                0,
+                _pressed ? 2 : (_hovered ? -2 : 0),
+                0,
+              ),
+              margin: const EdgeInsets.only(bottom: 14),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(20),
-                boxShadow: _hovered && !isDark
-                    ? [
+                boxShadow: isDark
+                    ? (_hovered
+                        ? [
+                            BoxShadow(
+                              color: widget.accent.withValues(alpha: 0.32),
+                              blurRadius: 16,
+                              offset: const Offset(0, 6),
+                            ),
+                          ]
+                        : null)
+                    : [
                         BoxShadow(
-                          color: widget.accent.withValues(alpha: 0.16),
-                          blurRadius: 18,
-                          offset: const Offset(0, 6),
+                          color: _hovered ? _ink : _line,
+                          blurRadius: 0,
+                          offset: Offset(0, _pressed ? 1 : (_hovered ? 4 : 2)),
                         ),
-                      ]
-                    : null,
+                      ],
               ),
               child: Card(
                 margin: EdgeInsets.zero,
@@ -6388,11 +6462,11 @@ class _InteractiveLiftCardState extends State<_InteractiveLiftCard> {
                   borderRadius: BorderRadius.circular(20),
                   side: BorderSide(
                     color: _hovered
-                        ? widget.accent.withValues(alpha: 0.45)
+                        ? (isDark ? widget.accent : _ink)
                         : (isDark
-                            ? Colors.white.withValues(alpha: 0.14)
-                            : _line.withValues(alpha: 0.8)),
-                    width: _hovered ? 1.4 : 1,
+                            ? Colors.white.withValues(alpha: 0.16)
+                            : _line),
+                    width: _hovered ? 2 : 1.5,
                   ),
                 ),
                 child: widget.child,

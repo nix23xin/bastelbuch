@@ -579,12 +579,12 @@ class AppPalette {
   /// Helle Flächen-Tönung passend zur Primärfarbe.
   Color get primaryWash => Color.lerp(Colors.white, primary, 0.14)!;
 
-  /// Standard-Palette („Werkstatt“ – frisch & kräftig).
+  /// Standard-Palette („Werkstatt“ – Neo-Tactile Electric Blue & Coral Pink).
   static const AppPalette werkstatt = AppPalette(
     name: 'Werkstatt',
-    primaryValue: 0xFF0077FF,
-    accentValue: 0xFFFF5E3A,
-    canvasValue: 0xFFF4F7FF,
+    primaryValue: 0xFF0066FF,
+    accentValue: 0xFFFF2E63,
+    canvasValue: 0xFFF5F7FF,
   );
 
   static const AppPalette popKoralle = AppPalette(
