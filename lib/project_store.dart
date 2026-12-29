@@ -1933,6 +1933,61 @@ class MaterialStore {
     }
   }
 
+  /// Synchronisiert Materialien geräteübergreifend (Last-Write-Wins nach
+  /// `updatedAt`), speichert lokal und lädt den zusammengeführten Stand hoch.
+  Future<List<CraftMaterial>> syncMaterials(
+    List<CraftMaterial> localMaterials,
+  ) async {
+    if (!_cloudSync.isConfigured) return localMaterials;
+    final cloudRows = await _cloudSync.downloadAllMaterials();
+    final byId = <String, CraftMaterial>{
+      for (final m in localMaterials) m.id: m,
+    };
+    var undecryptable = 0;
+
+    for (final row in cloudRows) {
+      final raw = row['encrypted_data'];
+      if (raw is! String || raw.isEmpty) continue;
+      try {
+        var decrypted = raw;
+        if (recoveryKey.isNotEmpty &&
+            RecoveryCryptoHelper.isEncrypted(decrypted)) {
+          decrypted = RecoveryCryptoHelper.decryptText(decrypted, recoveryKey);
+        }
+        final decoded = jsonDecode(decrypted);
+        final list = decoded is List ? decoded : <dynamic>[];
+        for (final item in list) {
+          final mat = CraftMaterial.fromMap(item as Map<String, dynamic>);
+          final existing = byId[mat.id];
+          if (existing == null) {
+            byId[mat.id] = mat;
+          } else {
+            final newTime =
+                mat.updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+            final oldTime =
+                existing.updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+            if (newTime.isAfter(oldTime)) {
+              byId[mat.id] = mat;
+            }
+          }
+        }
+      } catch (_) {
+        undecryptable++;
+      }
+    }
+
+    if (undecryptable > 0 && byId.length == localMaterials.length) {
+      _cloudSync.lastError ??=
+          'Materialien aus der Cloud konnten nicht entschlüsselt werden – prüfe deinen Wiederherstellungsschlüssel.';
+    }
+
+    final merged = byId.values.toList();
+    if (merged.isNotEmpty) {
+      await saveMaterials(merged);
+    }
+    return merged;
+  }
+
   String getRecoveryKey() => recoveryKey;
   Future<void> setRecoveryKey(String key) async {
     recoveryKey = key;
@@ -2308,6 +2363,61 @@ class TemplateStore {
     }
   }
 
+  /// Synchronisiert Vorlagen geräteübergreifend (Last-Write-Wins nach
+  /// `updatedAt`), speichert lokal und lädt den zusammengeführten Stand hoch.
+  Future<List<ProjectTemplate>> syncTemplates(
+    List<ProjectTemplate> localTemplates,
+  ) async {
+    if (!_cloudSync.isConfigured) return localTemplates;
+    final cloudRows = await _cloudSync.downloadAllTemplates();
+    final byId = <String, ProjectTemplate>{
+      for (final t in localTemplates) t.id: t,
+    };
+    var undecryptable = 0;
+
+    for (final row in cloudRows) {
+      final raw = row['encrypted_data'];
+      if (raw is! String || raw.isEmpty) continue;
+      try {
+        var decrypted = raw;
+        if (recoveryKey.isNotEmpty &&
+            RecoveryCryptoHelper.isEncrypted(decrypted)) {
+          decrypted = RecoveryCryptoHelper.decryptText(decrypted, recoveryKey);
+        }
+        final decoded = jsonDecode(decrypted);
+        final list = decoded is List ? decoded : <dynamic>[];
+        for (final item in list) {
+          final tpl = ProjectTemplate.fromMap(item as Map<String, dynamic>);
+          final existing = byId[tpl.id];
+          if (existing == null) {
+            byId[tpl.id] = tpl;
+          } else {
+            final newTime =
+                tpl.updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+            final oldTime =
+                existing.updatedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+            if (newTime.isAfter(oldTime)) {
+              byId[tpl.id] = tpl;
+            }
+          }
+        }
+      } catch (_) {
+        undecryptable++;
+      }
+    }
+
+    if (undecryptable > 0 && byId.length == localTemplates.length) {
+      _cloudSync.lastError ??=
+          'Vorlagen aus der Cloud konnten nicht entschlüsselt werden – prüfe deinen Wiederherstellungsschlüssel.';
+    }
+
+    final merged = byId.values.toList();
+    if (merged.isNotEmpty) {
+      await saveTemplates(merged);
+    }
+    return merged;
+  }
+
   Future<void> addTemplate(ProjectTemplate template) async {
     final templates = await loadTemplates();
     templates.add(template);
@@ -2536,6 +2646,38 @@ class CloudSyncService {
       return response['encrypted_data'] as String?;
     } catch (_) {
       return null;
+    }
+  }
+
+  /// Lädt verschlüsselte Materialdaten aller eigenen Geräte zum Abgleich.
+  Future<List<Map<String, dynamic>>> downloadAllMaterials() async {
+    if (!isConfigured) return [];
+    lastError = null;
+    try {
+      final response = await _supabase
+          .from(_materialsTable)
+          .select('encrypted_data, device_id, updated_at')
+          .order('updated_at', ascending: false);
+      return List<Map<String, dynamic>>.from(response);
+    } catch (e) {
+      lastError = 'Material-Download fehlgeschlagen: $e';
+      return [];
+    }
+  }
+
+  /// Lädt verschlüsselte Vorlagendaten aller eigenen Geräte zum Abgleich.
+  Future<List<Map<String, dynamic>>> downloadAllTemplates() async {
+    if (!isConfigured) return [];
+    lastError = null;
+    try {
+      final response = await _supabase
+          .from(_templatesTable)
+          .select('encrypted_data, device_id, updated_at')
+          .order('updated_at', ascending: false);
+      return List<Map<String, dynamic>>.from(response);
+    } catch (e) {
+      lastError = 'Vorlagen-Download fehlgeschlagen: $e';
+      return [];
     }
   }
 

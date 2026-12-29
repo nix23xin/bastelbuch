@@ -612,6 +612,12 @@ class _AppShellState extends State<AppShell> {
       uploadError = widget.cloudSync.lastError;
     }
 
+    // Materialien & Vorlagen geräteübergreifend synchronisieren
+    final syncedMaterials = await _materialStore.syncMaterials(_materials);
+    final materialsError = widget.cloudSync.lastError;
+    final syncedTemplates = await _templateStore.syncTemplates(_templates);
+    final templatesError = widget.cloudSync.lastError;
+
     if (!mounted) return;
     // Verschlüsselter Foto-Sync über Supabase Storage (falls angemeldet)
     try {
@@ -631,15 +637,20 @@ class _AppShellState extends State<AppShell> {
     }
 
     if (!mounted) return;
-    setState(() => _projects = finalProjects);
-    final syncError = uploadError ?? downloadError;
+    setState(() {
+      _projects = finalProjects;
+      _materials = syncedMaterials;
+      _templates = syncedTemplates;
+    });
+    final syncError =
+        uploadError ?? downloadError ?? materialsError ?? templatesError;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           syncError != null
               ? 'Sync fehlgeschlagen: $syncError'
               : (result.conflicts.isEmpty
-                  ? 'Synchronisation abgeschlossen (${finalProjects.length} Projekte).'
+                  ? 'Synchronisation abgeschlossen (${finalProjects.length} Projekte, ${syncedMaterials.length} Materialien, ${syncedTemplates.length} Vorlagen).'
                   : 'Synchronisation abgeschlossen (${result.conflicts.length} Konflikt(e) gelöst).'),
         ),
         behavior: SnackBarBehavior.floating,

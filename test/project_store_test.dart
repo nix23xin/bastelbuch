@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1206,10 +1207,115 @@ void main() {
     await store.saveProjects([]);
     expect(fakeSync.uploadCalls, equals(1));
   });
+
+  test('MaterialStore.syncMaterials merges across devices with last-write-wins',
+      () async {
+    final key = 'SYNC-MATS-KEY-1234';
+    final older = CraftMaterial(
+      id: 'm1',
+      name: 'Buche',
+      quantity: 2,
+      unit: 'm',
+      location: 'Keller',
+      updatedAt: DateTime.utc(2026, 12, 1),
+    );
+    final newer = CraftMaterial(
+      id: 'm1',
+      name: 'Buche geölt',
+      quantity: 5,
+      unit: 'm',
+      location: 'Regal A',
+      updatedAt: DateTime.utc(2026, 12, 20),
+    );
+    final otherDeviceOnly = CraftMaterial(
+      id: 'm2',
+      name: 'Schrauben',
+      quantity: 50,
+      unit: 'Stk.',
+      location: 'Box 2',
+      updatedAt: DateTime.utc(2026, 12, 10),
+    );
+
+    final fakeSync = _RecordingCloudSync(
+      materialRows: [
+        {
+          'device_id': 'phone',
+          'encrypted_data': RecoveryCryptoHelper.encryptText(
+            jsonEncode([newer.toMap(), otherDeviceOnly.toMap()]),
+            key,
+          ),
+        },
+      ],
+    );
+    final matStore = MaterialStore(recoveryKey: key, cloudSync: fakeSync);
+
+    final merged = await matStore.syncMaterials([older]);
+    expect(merged.length, equals(2));
+    expect(merged.firstWhere((m) => m.id == 'm1').name, equals('Buche geölt'));
+    expect(merged.firstWhere((m) => m.id == 'm1').quantity, equals(5));
+    expect(merged.firstWhere((m) => m.id == 'm2').name, equals('Schrauben'));
+    expect(fakeSync.materialUploadCalls, equals(1));
+  });
+
+  test('TemplateStore.syncTemplates merges across devices with last-write-wins',
+      () async {
+    final key = 'SYNC-TPL-KEY-5678';
+    final localTpl = ProjectTemplate(
+      id: 't1',
+      name: 'Hocker Alt',
+      category: 'Holz',
+      steps: const [ProjectStep(title: 'Sägen')],
+      updatedAt: DateTime.utc(2026, 12, 1),
+    );
+    final cloudTplNewer = ProjectTemplate(
+      id: 't1',
+      name: 'Hocker Neu',
+      category: 'Holz',
+      steps: const [ProjectStep(title: 'Sägen'), ProjectStep(title: 'Ölen')],
+      updatedAt: DateTime.utc(2026, 12, 22),
+    );
+    final cloudTplSecond = ProjectTemplate(
+      id: 't2',
+      name: 'Lampe',
+      category: 'Elektronik',
+      steps: const [ProjectStep(title: 'Löten')],
+      updatedAt: DateTime.utc(2026, 12, 15),
+    );
+
+    final fakeSync = _RecordingCloudSync(
+      templateRows: [
+        {
+          'device_id': 'mac',
+          'encrypted_data': RecoveryCryptoHelper.encryptText(
+            jsonEncode([cloudTplNewer.toMap(), cloudTplSecond.toMap()]),
+            key,
+          ),
+        },
+      ],
+    );
+    final tplStore = TemplateStore(recoveryKey: key, cloudSync: fakeSync);
+
+    final merged = await tplStore.syncTemplates([localTpl]);
+    expect(merged.length, equals(2));
+    expect(merged.firstWhere((t) => t.id == 't1').name, equals('Hocker Neu'));
+    expect(merged.firstWhere((t) => t.id == 't1').steps.length, equals(2));
+    expect(merged.firstWhere((t) => t.id == 't2').name, equals('Lampe'));
+    expect(fakeSync.templateUploadCalls, equals(1));
+  });
 }
 
 class _RecordingCloudSync extends CloudSyncService {
+  _RecordingCloudSync({
+    this.materialRows = const [],
+    this.templateRows = const [],
+  });
+
+  final List<Map<String, dynamic>> materialRows;
+  final List<Map<String, dynamic>> templateRows;
+
   int uploadCalls = 0;
+  int materialUploadCalls = 0;
+  int templateUploadCalls = 0;
 
   @override
   bool get isConfigured => true;
@@ -1220,5 +1326,23 @@ class _RecordingCloudSync extends CloudSyncService {
   }
 
   @override
+  Future<void> uploadMaterials(String encryptedData) async {
+    materialUploadCalls++;
+  }
+
+  @override
+  Future<void> uploadTemplates(String encryptedData) async {
+    templateUploadCalls++;
+  }
+
+  @override
   Future<List<Map<String, dynamic>>> downloadAllProjects() async => const [];
+
+  @override
+  Future<List<Map<String, dynamic>>> downloadAllMaterials() async =>
+      materialRows;
+
+  @override
+  Future<List<Map<String, dynamic>>> downloadAllTemplates() async =>
+      templateRows;
 }
