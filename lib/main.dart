@@ -1147,19 +1147,19 @@ class _AppShellState extends State<AppShell> {
   }
 
   Future<void> _showCreateProjectDialog() async {
-    final titleController = TextEditingController();
+    var titleValue = '';
     return showDialog<void>(
       context: context,
       builder: (_) => AlertDialog(
         title: Text('Neues Projekt'),
-        content: TextField(
-          controller: titleController,
+        content: TextFormField(
+          onChanged: (v) => titleValue = v,
           decoration: const InputDecoration(hintText: 'Projekttitel'),
         ),
         actions: [
           TextButton(
             onPressed: () async {
-              final initial = titleController.text.trim();
+              final initial = titleValue.trim();
               Navigator.of(context).pop();
               final created = await showDialog<CraftProject>(
                 context: context,
@@ -1173,6 +1173,7 @@ class _AppShellState extends State<AppShell> {
                           steps: const [],
                         ),
                   isCreate: true,
+                  categories: widget.store.customization.categories,
                 ),
               );
               if (created != null && mounted) {
@@ -1190,7 +1191,7 @@ class _AppShellState extends State<AppShell> {
           ),
           TextButton(
             onPressed: () {
-              final title = titleController.text.trim();
+              final title = titleValue.trim();
               if (title.isNotEmpty) {
                 final project = CraftProject(
                   id: DateTime.now().millisecondsSinceEpoch.toString(),
@@ -3410,6 +3411,7 @@ class TemplatePage extends StatelessWidget {
       builder: (_) => _TemplateEditorDialog(
         initial: initial,
         materials: materials,
+        categories: _craftCategories,
       ),
     );
     if (result == null) return;

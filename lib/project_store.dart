@@ -2472,9 +2472,10 @@ class CloudSyncService {
   static String _randomString(int len) {
     const chars =
         'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    final rng = Random.secure();
     final result = StringBuffer();
     for (var i = 0; i < len; i++) {
-      result.write(chars[DateTime.now().millisecond % chars.length]);
+      result.write(chars[rng.nextInt(chars.length)]);
     }
     return result.toString();
   }
