@@ -439,7 +439,11 @@ void main() {
     expect(find.text('Stofftasche'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField).first, '');
-    await tester.tap(find.text('#Wohnzimmer'));
+    await tester.pumpAndSettle();
+    // Hashtags sind standardmäßig eingeklappt und erscheinen per # Tags-Chip / Hover
+    await tester.tap(find.text('# Tags (2)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilterChip, '#Wohnzimmer'));
     await tester.pumpAndSettle();
     expect(find.text('Eichenhocker'), findsOneWidget);
     expect(find.text('Stofftasche'), findsNothing);

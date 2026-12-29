@@ -579,12 +579,47 @@ class AppPalette {
   /// Helle Flächen-Tönung passend zur Primärfarbe.
   Color get primaryWash => Color.lerp(Colors.white, primary, 0.14)!;
 
-  /// Standard-Palette („Werkstatt“).
+  /// Standard-Palette („Werkstatt“ – frisch & kräftig).
   static const AppPalette werkstatt = AppPalette(
     name: 'Werkstatt',
-    primaryValue: 0xFF315D6E,
-    accentValue: 0xFFD2A94F,
-    canvasValue: 0xFFF3F6F5,
+    primaryValue: 0xFF0077FF,
+    accentValue: 0xFFFF5E3A,
+    canvasValue: 0xFFF4F7FF,
+  );
+
+  static const AppPalette popKoralle = AppPalette(
+    name: 'Pop-Koralle',
+    primaryValue: 0xFFFF2E63,
+    accentValue: 0xFFFFC400,
+    canvasValue: 0xFFFFF5F7,
+  );
+
+  static const AppPalette mangoKnall = AppPalette(
+    name: 'Mango-Knall',
+    primaryValue: 0xFFFF5722,
+    accentValue: 0xFF00BFA5,
+    canvasValue: 0xFFFFF8F2,
+  );
+
+  static const AppPalette neonSmaragd = AppPalette(
+    name: 'Neon-Smaragd',
+    primaryValue: 0xFF00C853,
+    accentValue: 0xFFAA00FF,
+    canvasValue: 0xFFF2FFF7,
+  );
+
+  static const AppPalette beerenPop = AppPalette(
+    name: 'Beeren-Pop',
+    primaryValue: 0xFF7C4DFF,
+    accentValue: 0xFFFF4081,
+    canvasValue: 0xFFF8F4FF,
+  );
+
+  static const AppPalette elektroCyan = AppPalette(
+    name: 'Elektro-Cyan',
+    primaryValue: 0xFF00B0FF,
+    accentValue: 0xFFFFD600,
+    canvasValue: 0xFFF0FAFF,
   );
 
   static const AppPalette wald = AppPalette(
@@ -624,6 +659,11 @@ class AppPalette {
 
   static const List<AppPalette> presets = [
     werkstatt,
+    popKoralle,
+    mangoKnall,
+    neonSmaragd,
+    beerenPop,
+    elektroCyan,
     wald,
     terrakotta,
     schiefer,

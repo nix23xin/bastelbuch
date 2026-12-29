@@ -1834,6 +1834,8 @@ class _ProjectsPageState extends State<ProjectsPage> {
   ProjectStatus? _statusFilter;
   String? _categoryFilter;
   String? _tagFilter;
+  bool _tagsHovered = false;
+  bool _tagsPinned = false;
 
   bool _canEditProject(CraftProject project) {
     final uid = widget.currentUserId;
@@ -1876,141 +1878,250 @@ class _ProjectsPageState extends State<ProjectsPage> {
   Widget build(BuildContext context) {
     final filtered = _filteredProjects;
     final tags = _allTags;
+    final showTags =
+        tags.isNotEmpty && (_tagsHovered || _tagsPinned || _tagFilter != null);
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return _PageFrame(
+    return Column(
       children: [
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                _t(context, 'Projekte', 'Projects'),
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
-            ),
-            if (widget.onSyncNow != null &&
-                widget.store.syncEnabled &&
-                widget.store.cloudSync.isConfigured)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: OutlinedButton.icon(
-                  onPressed: widget.onSyncNow,
-                  icon: const Icon(Icons.sync_rounded),
-                  label: Text(_t(context, 'Synchronisieren', 'Sync')),
-                ),
-              ),
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: OutlinedButton.icon(
-                onPressed: () => widget.onAction('Per Projekt-Code'),
-                icon: const Icon(Icons.key_rounded, size: 18),
-                label: Text(_t(context, 'Code-Import', 'Code Import')),
-              ),
-            ),
-            OutlinedButton.icon(
-              onPressed: () => widget.onAction('Aus GitHub'),
-              icon: const Icon(Icons.code_rounded),
-              label: Text(_t(context, 'GitHub Import', 'GitHub Import')),
-            ),
-          ],
-        ),
-        if (widget.projects.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          // Krafio-Status-Segmentierung
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(
-                    label: Text(_t(context, 'Alle', 'All')),
-                    selected: _statusFilter == null,
-                    onSelected: (_) => setState(() => _statusFilter = null),
+        // Fixierter (Sticky) Filter- & Hashtag-Balken – scrollt nicht weg
+        MouseRegion(
+          onEnter: (_) => setState(() => _tagsHovered = true),
+          onExit: (_) => setState(() => _tagsHovered = false),
+          child: Material(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            elevation: 0,
+            child: Container(
+              width: double.infinity,
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.1)
+                        : _line.withValues(alpha: 0.85),
                   ),
                 ),
-                ...ProjectStatus.values.map(
-                  (s) => Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      label: Text(_statusLabel(context, s)),
-                      selected: _statusFilter == s,
-                      onSelected: (sel) =>
-                          setState(() => _statusFilter = sel ? s : null),
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 940),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                _t(context, 'Projekte', 'Projects'),
+                                style:
+                                    Theme.of(context).textTheme.headlineMedium,
+                              ),
+                            ),
+                            if (widget.onSyncNow != null &&
+                                widget.store.syncEnabled &&
+                                widget.store.cloudSync.isConfigured)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: OutlinedButton.icon(
+                                  onPressed: widget.onSyncNow,
+                                  icon: const Icon(Icons.sync_rounded),
+                                  label: Text(
+                                      _t(context, 'Synchronisieren', 'Sync')),
+                                ),
+                              ),
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: OutlinedButton.icon(
+                                onPressed: () =>
+                                    widget.onAction('Per Projekt-Code'),
+                                icon: const Icon(Icons.key_rounded, size: 18),
+                                label: Text(
+                                    _t(context, 'Code-Import', 'Code Import')),
+                              ),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: () => widget.onAction('Aus GitHub'),
+                              icon: const Icon(Icons.code_rounded),
+                              label: Text(_t(
+                                  context, 'GitHub Import', 'GitHub Import')),
+                            ),
+                          ],
+                        ),
+                        if (widget.projects.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          // Status-Segmentierung + kompakter #Tags-Trigger
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                if (tags.isNotEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 6),
+                                    child: FilterChip(
+                                      avatar: Icon(
+                                        Icons.tag_rounded,
+                                        size: 16,
+                                        color: showTags
+                                            ? scheme.primary
+                                            : scheme.onSurfaceVariant,
+                                      ),
+                                      label: Text(
+                                        _tagFilter != null
+                                            ? '#$_tagFilter'
+                                            : '# Tags (${tags.length})',
+                                      ),
+                                      selected: showTags,
+                                      onSelected: (_) => setState(
+                                        () => _tagsPinned = !_tagsPinned,
+                                      ),
+                                    ),
+                                  ),
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 6),
+                                  child: ChoiceChip(
+                                    label: Text(_t(context, 'Alle', 'All')),
+                                    selected: _statusFilter == null,
+                                    onSelected: (_) =>
+                                        setState(() => _statusFilter = null),
+                                  ),
+                                ),
+                                ...ProjectStatus.values.map(
+                                  (s) => Padding(
+                                    padding: const EdgeInsets.only(right: 6),
+                                    child: ChoiceChip(
+                                      label: Text(_statusLabel(context, s)),
+                                      selected: _statusFilter == s,
+                                      onSelected: (sel) => setState(
+                                          () => _statusFilter = sel ? s : null),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              final searchField = TextField(
+                                decoration: InputDecoration(
+                                  prefixIcon: const Icon(Icons.search),
+                                  hintText: _t(
+                                    context,
+                                    'Suche nach Titel, Kategorie oder Tag…',
+                                    'Search by title, category, or tag…',
+                                  ),
+                                  border: const OutlineInputBorder(),
+                                  isDense: true,
+                                ),
+                                onChanged: (v) =>
+                                    setState(() => _searchQuery = v),
+                              );
+                              final catField = DropdownButtonFormField<String?>(
+                                initialValue: widget
+                                        .store.customization.categories
+                                        .contains(_categoryFilter)
+                                    ? _categoryFilter
+                                    : null,
+                                decoration: InputDecoration(
+                                  labelText:
+                                      _t(context, 'Kategorie', 'Category'),
+                                  border: const OutlineInputBorder(),
+                                  isDense: true,
+                                ),
+                                items: [
+                                  DropdownMenuItem<String?>(
+                                    value: null,
+                                    child: Text(_t(context, 'Alle', 'All')),
+                                  ),
+                                  ...widget.store.customization.categories.map(
+                                    (c) => DropdownMenuItem<String?>(
+                                      value: c,
+                                      child: Text(c),
+                                    ),
+                                  ),
+                                ],
+                                onChanged: (v) =>
+                                    setState(() => _categoryFilter = v),
+                              );
+                              if (constraints.maxWidth >= 560) {
+                                return Row(
+                                  children: [
+                                    Expanded(flex: 3, child: searchField),
+                                    const SizedBox(width: 10),
+                                    Expanded(flex: 2, child: catField),
+                                  ],
+                                );
+                              }
+                              return Column(
+                                children: [
+                                  searchField,
+                                  const SizedBox(height: 8),
+                                  catField,
+                                ],
+                              );
+                            },
+                          ),
+                          // Auto-Hide Hashtags: blenden sich bei Maus-Hover oder Tipp ein
+                          AnimatedSize(
+                            duration: const Duration(milliseconds: 180),
+                            curve: Curves.easeOutCubic,
+                            alignment: Alignment.topLeft,
+                            child: showTags
+                                ? Padding(
+                                    padding: const EdgeInsets.only(top: 8),
+                                    child: Wrap(
+                                      spacing: 6,
+                                      runSpacing: 6,
+                                      children: tags
+                                          .map(
+                                            (tag) => FilterChip(
+                                              label: Text('#$tag'),
+                                              selected: _tagFilter == tag,
+                                              onSelected: (sel) => setState(
+                                                () => _tagFilter =
+                                                    sel ? tag : null,
+                                              ),
+                                            ),
+                                          )
+                                          .toList(),
+                                    ),
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                 ),
-              ],
+              ),
             ),
           ),
-          const SizedBox(height: 8),
-          TextField(
-            decoration: InputDecoration(
-              prefixIcon: const Icon(Icons.search),
-              hintText: _t(
-                context,
-                'Suche nach Titel, Kategorie oder Tag…',
-                'Search by title, category, or tag…',
-              ),
-              border: const OutlineInputBorder(),
-              isDense: true,
-            ),
-            onChanged: (v) => setState(() => _searchQuery = v),
-          ),
-          const SizedBox(height: 8),
-          DropdownButtonFormField<String?>(
-            initialValue: widget.store.customization.categories
-                    .contains(_categoryFilter)
-                ? _categoryFilter
-                : null,
-            decoration: InputDecoration(
-              labelText: _t(context, 'Kategorie', 'Category'),
-              border: const OutlineInputBorder(),
-              isDense: true,
-            ),
-            items: [
-              DropdownMenuItem<String?>(
-                value: null,
-                child: Text(_t(context, 'Alle', 'All')),
-              ),
-              ...widget.store.customization.categories.map(
-                (c) => DropdownMenuItem<String?>(
-                  value: c,
-                  child: Text(c),
-                ),
-              ),
-            ],
-            onChanged: (v) => setState(() => _categoryFilter = v),
-          ),
-          if (tags.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: tags
-                  .map((tag) => FilterChip(
-                        label: Text('#$tag'),
-                        selected: _tagFilter == tag,
-                        onSelected: (sel) => setState(
-                          () => _tagFilter = sel ? tag : null,
+        ),
+        // Scrollbare Projektliste darunter
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 940),
+                child: filtered.isEmpty && widget.projects.isNotEmpty
+                    ? Text(
+                        _t(
+                          context,
+                          'Keine Projekte passen zu den Filtern.',
+                          'No projects match the current filters.',
                         ),
-                      ))
-                  .toList(),
+                        style: const TextStyle(color: _muted),
+                      )
+                    : _ResponsiveProjectGrid(cards: _projectCards(filtered)),
+              ),
             ),
-          ],
-        ],
-        const SizedBox(height: 16),
-        if (filtered.isEmpty && widget.projects.isNotEmpty)
-          Text(
-            _t(
-              context,
-              'Keine Projekte passen zu den Filtern.',
-              'No projects match the current filters.',
-            ),
-            style: const TextStyle(color: _muted),
-          )
-        else
-          _ResponsiveProjectGrid(cards: _projectCards(filtered)),
+          ),
+        ),
       ],
     );
   }
@@ -5568,25 +5679,27 @@ class _PalettePickerCard extends StatelessWidget {
   final VoidCallback onChanged;
 
   static const _primarySwatches = [
+    0xFF0077FF, // Elektro-Blau
+    0xFFFF2E63, // Hot-Pink
+    0xFFFF5722, // Knall-Orange
+    0xFF00C853, // Neon-Smaragd
+    0xFF7C4DFF, // Knall-Violett
+    0xFF00B0FF, // Elektro-Cyan
+    0xFFE53935, // Signal-Rot
     0xFF315D6E, // Petrol
     0xFF2F6652, // Tanne
     0xFF9C4F3B, // Terrakotta
-    0xFF475577, // Schiefer
-    0xFF6A4F84, // Pflaume
-    0xFF1F6E8C, // Tiefblau
-    0xFF7B4F3A, // Nussbraun
-    0xFF3E4E50, // Graphit
   ];
 
   static const _accentSwatches = [
+    0xFFFF5E3A, // Korall-Orange
+    0xFFFFC400, // Sonnengelb
+    0xFFFF4081, // Magenta-Pop
+    0xFF00BFA5, // Türkis-Pop
+    0xFFAA00FF, // Neon-Lila
+    0xFF76FF03, // Limette
+    0xFFFFD600, // Knall-Gold
     0xFFD2A94F, // Messing
-    0xFFC68B59, // Kupfer
-    0xFFD4A351, // Ocker
-    0xFFE09F5A, // Bernstein
-    0xFFD99B66, // Aprikose
-    0xFFE8B86D, // Sandgold
-    0xFF5FA897, // Salbei
-    0xFFD16D82, // Altrosa
   ];
 
   static const _canvasSwatches = [
