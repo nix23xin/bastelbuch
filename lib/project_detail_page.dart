@@ -319,9 +319,11 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                   constraints: const BoxConstraints(maxHeight: 140),
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: _dpCanvas,
+                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: _dpLine),
+                    border: Border.all(
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
                   ),
                   child: SingleChildScrollView(
                     child: SelectableText(
@@ -542,7 +544,8 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
               tabAlignment: TabAlignment.start,
               indicatorColor: Theme.of(context).colorScheme.primary,
               labelColor: Theme.of(context).colorScheme.primary,
-              unselectedLabelColor: _dpMuted,
+              unselectedLabelColor:
+                  Theme.of(context).colorScheme.onSurfaceVariant,
               tabs: [
                 Tab(
                   icon: const Icon(Icons.layers_outlined, size: 18),
@@ -972,6 +975,7 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                       children: [
                         IconButton.filledTonal(
                           iconSize: 28,
+                          tooltip: _dpT(context, 'Zähler verringern', 'Decrease counter'),
                           onPressed: _project.counterValue > 0
                               ? () => _updateProject(
                                     _project.copyWith(
@@ -990,6 +994,7 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                         ),
                         IconButton.filled(
                           iconSize: 28,
+                          tooltip: _dpT(context, 'Zähler erhöhen', 'Increase counter'),
                           onPressed: () => _updateProject(
                             _project.copyWith(
                               counterValue: _project.counterValue + 1,
@@ -1104,19 +1109,22 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                     },
                     itemBuilder: (context, i) {
                       final step = _project.steps[i];
+                      final stepScheme = Theme.of(context).colorScheme;
                       return Container(
                         key: ValueKey('step_${i}_${step.title}'),
                         margin: const EdgeInsets.only(bottom: 6),
                         decoration: BoxDecoration(
                           color: step.isDone
-                              ? _dpBlueWash.withValues(alpha: 0.45)
-                              : _dpCanvas.withValues(alpha: 0.6),
+                              ? stepScheme.primaryContainer.withValues(alpha: 0.35)
+                              : stepScheme.surfaceContainerLow,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: _dpLine),
+                          border: Border.all(color: stepScheme.outlineVariant),
                         ),
                         child: ListTile(
                           dense: true,
-                          leading: Checkbox(
+                          leading: Semantics(
+                            label: step.title,
+                            child: Checkbox(
                             value: step.isDone,
                             onChanged: (v) async {
                               final checked = v ?? false;
@@ -1149,6 +1157,7 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                                 );
                               }
                             },
+                          ),
                           ),
                           title: Text(
                             step.title,
@@ -1223,15 +1232,19 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                           border: const OutlineInputBorder(),
                           isDense: true,
                           suffixIcon: _newStepDueDate != null
-                              ? Tooltip(
-                                  message:
-                                      'Fällig: ${_dpFormatDate(_newStepDueDate!)}',
-                                  child: IconButton(
-                                    icon: const Icon(Icons.event_available,
-                                        size: 18, color: _dpBlue),
-                                    onPressed: () =>
-                                        setState(() => _newStepDueDate = null),
+                              ? IconButton(
+                                  tooltip: _dpT(
+                                    context,
+                                    'Fälligkeitsdatum entfernen (${_dpFormatDate(_newStepDueDate!)})',
+                                    'Clear due date (${_dpFormatDate(_newStepDueDate!)})',
                                   ),
+                                  icon: Icon(
+                                    Icons.event_available,
+                                    size: 18,
+                                    color: Theme.of(context).colorScheme.primary,
+                                  ),
+                                  onPressed: () =>
+                                      setState(() => _newStepDueDate = null),
                                 )
                               : null,
                         ),
@@ -1381,6 +1394,8 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                                 width: 112,
                                 height: 112,
                                 fit: BoxFit.cover,
+                                semanticLabel:
+                                    '${_dpT(context, 'Projektfoto', 'Project photo')} ${i + 1}',
                                 errorBuilder: (context, error, stack) =>
                                     Container(
                                   width: 112,

@@ -666,8 +666,8 @@ class _AppShellState extends State<AppShell> {
   }
 
   Future<void> _showSharedProjectImportDialog() async {
-    final bundleCtrl = TextEditingController();
-    final codeCtrl = TextEditingController();
+    var bundleText = '';
+    var codeText = '';
     final imported = await showDialog<CraftProject>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -677,16 +677,16 @@ class _AppShellState extends State<AppShell> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(
-                controller: bundleCtrl,
+              TextFormField(
                 maxLines: 4,
+                onChanged: (v) => bundleText = v,
                 decoration: InputDecoration(
                   labelText: _t(context, 'Projekt-Paket (BASTELBUCH_SHARE_V1:...)', 'Project bundle'),
                 ),
               ),
               const SizedBox(height: 10),
-              TextField(
-                controller: codeCtrl,
+              TextFormField(
+                onChanged: (v) => codeText = v,
                 decoration: InputDecoration(
                   labelText: _t(context, 'Projekt-Code', 'Project code'),
                 ),
@@ -703,8 +703,8 @@ class _AppShellState extends State<AppShell> {
             onPressed: () {
               try {
                 final project = ProjectStore.importEncryptedProjectBundle(
-                  bundleCtrl.text,
-                  codeCtrl.text,
+                  bundleText,
+                  codeText,
                 );
                 Navigator.of(dialogContext).pop(project);
               } catch (e) {
@@ -727,8 +727,6 @@ class _AppShellState extends State<AppShell> {
         ],
       ),
     );
-    bundleCtrl.dispose();
-    codeCtrl.dispose();
     if (imported == null || !mounted) return;
     setState(() {
       _projects.add(imported);
@@ -1273,18 +1271,14 @@ class _OverviewPageState extends State<OverviewPage> {
   }
 
   Future<void> _editWorkbenchBranding() async {
-    final titleCtrl = TextEditingController(
-      text: widget.store.customization.workbenchTitle ??
-          _t(context, 'Deine Werkbank', 'Your Workbench'),
-    );
-    final subtitleCtrl = TextEditingController(
-      text: widget.store.customization.workbenchSubtitle ??
-          _t(
-            context,
-            'Ein ruhiger Überblick über das, woran du gerade tüftelst.',
-            'A calm overview of what you are currently crafting.',
-          ),
-    );
+    var titleValue = widget.store.customization.workbenchTitle ??
+        _t(context, 'Deine Werkbank', 'Your Workbench');
+    var subtitleValue = widget.store.customization.workbenchSubtitle ??
+        _t(
+          context,
+          'Ein ruhiger Überblick über das, woran du gerade tüftelst.',
+          'A calm overview of what you are currently crafting.',
+        );
     final saved = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -1292,15 +1286,17 @@ class _OverviewPageState extends State<OverviewPage> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(
-              controller: titleCtrl,
+            TextFormField(
+              initialValue: titleValue,
+              onChanged: (v) => titleValue = v,
               decoration: InputDecoration(
                 labelText: _t(context, 'Titel (z. B. Mein Schreibtisch)', 'Title'),
               ),
             ),
             const SizedBox(height: 10),
-            TextField(
-              controller: subtitleCtrl,
+            TextFormField(
+              initialValue: subtitleValue,
+              onChanged: (v) => subtitleValue = v,
               maxLines: 2,
               decoration: InputDecoration(
                 labelText: _t(context, 'Untertitel', 'Subtitle'),
@@ -1327,8 +1323,8 @@ class _OverviewPageState extends State<OverviewPage> {
           ),
           FilledButton(
             onPressed: () async {
-              final t = titleCtrl.text.trim();
-              final s = subtitleCtrl.text.trim();
+              final t = titleValue.trim();
+              final s = subtitleValue.trim();
               await widget.store.saveWorkspaceCustomization(
                 widget.store.customization.copyWith(
                   workbenchTitle: t.isEmpty ? null : t,
@@ -1344,8 +1340,6 @@ class _OverviewPageState extends State<OverviewPage> {
         ],
       ),
     );
-    titleCtrl.dispose();
-    subtitleCtrl.dispose();
     if (saved == true && mounted) setState(() {});
   }
 
@@ -1890,7 +1884,10 @@ class _ProjectsPageState extends State<ProjectsPage> {
           ),
           const SizedBox(height: 8),
           DropdownButtonFormField<String?>(
-            initialValue: _categoryFilter,
+            initialValue: widget.store.customization.categories
+                    .contains(_categoryFilter)
+                ? _categoryFilter
+                : null,
             decoration: InputDecoration(
               labelText: _t(context, 'Kategorie', 'Category'),
               border: const OutlineInputBorder(),
@@ -2807,10 +2804,12 @@ class _TemplateEditorDialog extends StatefulWidget {
   const _TemplateEditorDialog({
     required this.materials,
     this.initial,
+    this.categories = _craftCategories,
   });
 
   final ProjectTemplate? initial;
   final List<CraftMaterial> materials;
+  final List<String> categories;
 
   @override
   State<_TemplateEditorDialog> createState() => _TemplateEditorDialogState();
@@ -2882,12 +2881,21 @@ class _TemplateEditorDialogState extends State<_TemplateEditorDialog> {
               ),
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(
-                initialValue: _category,
+                initialValue: ([
+                  ...widget.categories,
+                  if (!widget.categories.contains(_category)) _category,
+                ]).contains(_category)
+                    ? _category
+                    : widget.categories.first,
                 decoration: const InputDecoration(labelText: 'Kategorie'),
-                items: _craftCategories
+                items: [
+                  ...widget.categories,
+                  if (!widget.categories.contains(_category)) _category,
+                ]
                     .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                     .toList(),
-                onChanged: (v) => setState(() => _category = v ?? 'Allgemein'),
+                onChanged: (v) =>
+                    setState(() => _category = v ?? widget.categories.first),
               ),
               const SizedBox(height: 14),
               Text('Arbeitsschritte',
@@ -4649,10 +4657,12 @@ class _ProjectEditorDialog extends StatefulWidget {
   const _ProjectEditorDialog({
     this.initial,
     this.isCreate = false,
+    this.categories = _craftCategories,
   });
 
   final CraftProject? initial;
   final bool isCreate;
+  final List<String> categories;
 
   @override
   State<_ProjectEditorDialog> createState() => _ProjectEditorDialogState();
@@ -4737,12 +4747,21 @@ class _ProjectEditorDialogState extends State<_ProjectEditorDialog> {
               ),
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(
-                initialValue: _category,
+                initialValue: ([
+                  ...widget.categories,
+                  if (!widget.categories.contains(_category)) _category,
+                ]).contains(_category)
+                    ? _category
+                    : widget.categories.first,
                 decoration: const InputDecoration(labelText: 'Kategorie'),
-                items: _craftCategories
+                items: [
+                  ...widget.categories,
+                  if (!widget.categories.contains(_category)) _category,
+                ]
                     .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                     .toList(),
-                onChanged: (v) => setState(() => _category = v ?? 'Allgemein'),
+                onChanged: (v) =>
+                    setState(() => _category = v ?? widget.categories.first),
               ),
               const SizedBox(height: 10),
               TextField(
@@ -5094,8 +5113,10 @@ class _ProjectCard extends StatelessWidget {
                         onPressed: () async {
                           final edited = await showDialog<CraftProject>(
                             context: context,
-                            builder: (_) =>
-                                _ProjectEditorDialog(initial: project),
+                            builder: (_) => _ProjectEditorDialog(
+                              initial: project,
+                              categories: store.customization.categories,
+                            ),
                           );
                           if (edited != null) {
                             await onMaterialAssigned(edited);
@@ -5104,6 +5125,7 @@ class _ProjectCard extends StatelessWidget {
                       ),
                       IconButton(
                         icon: const Icon(Icons.delete, color: Colors.red, size: 20),
+                        tooltip: _t(context, 'Projekt löschen', 'Delete project'),
                         onPressed: onDelete,
                       ),
                     ],
@@ -5160,6 +5182,8 @@ class _ProjectCard extends StatelessWidget {
                       child: LinearProgressIndicator(
                         value: animatedProgress,
                         minHeight: 7,
+                        semanticsLabel: _t(context, 'Fortschritt', 'Progress'),
+                        semanticsValue: '$percent%',
                         backgroundColor:
                             scheme.primaryContainer.withValues(alpha: 0.55),
                         color: accent,
@@ -5209,7 +5233,10 @@ class _ProjectCard extends StatelessWidget {
           onProjectChanged: onMaterialAssigned,
           onEditProject: (current) => showDialog<CraftProject>(
             context: context,
-            builder: (_) => _ProjectEditorDialog(initial: current),
+            builder: (_) => _ProjectEditorDialog(
+              initial: current,
+              categories: store.customization.categories,
+            ),
           ),
           onDeleteProject: onDelete != null ? (_) => onDelete!() : null,
         ),
@@ -5621,35 +5648,52 @@ class _PalettePickerCard extends StatelessWidget {
         Text(label, style: Theme.of(context).textTheme.bodySmall),
         const SizedBox(height: 6),
         Wrap(
-          spacing: 8,
-          runSpacing: 8,
+          spacing: 4,
+          runSpacing: 4,
           children: colors.map((value) {
             final selected = value == selectedValue;
-            return InkWell(
-              onTap: () => onSelect(value),
-              customBorder: const CircleBorder(),
-              child: Container(
-                width: 28,
-                height: 28,
-                decoration: BoxDecoration(
-                  color: Color(value),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: selected
-                        ? Theme.of(context).colorScheme.onSurface
-                        : (showBorder ? Colors.black26 : Colors.transparent),
-                    width: selected ? 2.5 : 1,
+            final hex = '#${(value & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+            return Semantics(
+              button: true,
+              selected: selected,
+              label: '$label $hex',
+              child: Tooltip(
+                message: hex,
+                child: InkWell(
+                  onTap: () => onSelect(value),
+                  customBorder: const CircleBorder(),
+                  child: SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Center(
+                      child: Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: Color(value),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: selected
+                                ? Theme.of(context).colorScheme.onSurface
+                                : (showBorder
+                                    ? Colors.black26
+                                    : Colors.transparent),
+                            width: selected ? 2.5 : 1,
+                          ),
+                        ),
+                        child: selected
+                            ? Icon(
+                                Icons.check,
+                                size: 16,
+                                color: Color(value).computeLuminance() > 0.55
+                                    ? Colors.black87
+                                    : Colors.white,
+                              )
+                            : null,
+                      ),
+                    ),
                   ),
                 ),
-                child: selected
-                    ? Icon(
-                        Icons.check,
-                        size: 16,
-                        color: Color(value).computeLuminance() > 0.55
-                            ? Colors.black87
-                            : Colors.white,
-                      )
-                    : null,
               ),
             );
           }).toList(),
@@ -5766,14 +5810,14 @@ class _WorkspaceCustomizationCard extends StatelessWidget {
     required String hint,
     required Future<void> Function(String) onAdd,
   }) async {
-    final ctrl = TextEditingController();
+    var input = '';
     final value = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(title),
-        content: TextField(
-          controller: ctrl,
+        content: TextFormField(
           autofocus: true,
+          onChanged: (v) => input = v,
           decoration: InputDecoration(hintText: hint),
         ),
         actions: [
@@ -5782,14 +5826,12 @@ class _WorkspaceCustomizationCard extends StatelessWidget {
             child: Text(_t(context, 'Abbrechen', 'Cancel')),
           ),
           FilledButton(
-            onPressed: () =>
-                Navigator.of(dialogContext).pop(ctrl.text.trim()),
+            onPressed: () => Navigator.of(dialogContext).pop(input.trim()),
             child: Text(_t(context, 'Hinzufügen', 'Add')),
           ),
         ],
       ),
     );
-    ctrl.dispose();
     if (value != null && value.isNotEmpty) {
       await onAdd(value);
       onChanged();
@@ -5798,21 +5840,11 @@ class _WorkspaceCustomizationCard extends StatelessWidget {
 
   Future<void> _editTabLabels(BuildContext context) async {
     final current = store.customization.tabLabels;
-    final overviewCtrl = TextEditingController(
-      text: current['overview'] ?? _t(context, 'Übersicht', 'Overview'),
-    );
-    final projectsCtrl = TextEditingController(
-      text: current['projects'] ?? _t(context, 'Projekte', 'Projects'),
-    );
-    final inventoryCtrl = TextEditingController(
-      text: current['inventory'] ?? _t(context, 'Vorrat', 'Inventory'),
-    );
-    final shoppingCtrl = TextEditingController(
-      text: current['shopping'] ?? _t(context, 'Einkauf', 'Shopping'),
-    );
-    final templatesCtrl = TextEditingController(
-      text: current['templates'] ?? _t(context, 'Vorlagen', 'Templates'),
-    );
+    var overviewVal = current['overview'] ?? _t(context, 'Übersicht', 'Overview');
+    var projectsVal = current['projects'] ?? _t(context, 'Projekte', 'Projects');
+    var inventoryVal = current['inventory'] ?? _t(context, 'Vorrat', 'Inventory');
+    var shoppingVal = current['shopping'] ?? _t(context, 'Einkauf', 'Shopping');
+    var templatesVal = current['templates'] ?? _t(context, 'Vorlagen', 'Templates');
 
     final saved = await showDialog<bool>(
       context: context,
@@ -5822,36 +5854,41 @@ class _WorkspaceCustomizationCard extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(
-                controller: overviewCtrl,
+              TextFormField(
+                initialValue: overviewVal,
+                onChanged: (v) => overviewVal = v,
                 decoration: InputDecoration(
                   labelText: _t(context, 'Start-Tab', 'Overview tab'),
                 ),
               ),
               const SizedBox(height: 8),
-              TextField(
-                controller: projectsCtrl,
+              TextFormField(
+                initialValue: projectsVal,
+                onChanged: (v) => projectsVal = v,
                 decoration: InputDecoration(
                   labelText: _t(context, 'Projekte-Tab', 'Projects tab'),
                 ),
               ),
               const SizedBox(height: 8),
-              TextField(
-                controller: inventoryCtrl,
+              TextFormField(
+                initialValue: inventoryVal,
+                onChanged: (v) => inventoryVal = v,
                 decoration: InputDecoration(
                   labelText: _t(context, 'Vorrat-Tab', 'Inventory tab'),
                 ),
               ),
               const SizedBox(height: 8),
-              TextField(
-                controller: shoppingCtrl,
+              TextFormField(
+                initialValue: shoppingVal,
+                onChanged: (v) => shoppingVal = v,
                 decoration: InputDecoration(
                   labelText: _t(context, 'Einkauf-Tab', 'Shopping tab'),
                 ),
               ),
               const SizedBox(height: 8),
-              TextField(
-                controller: templatesCtrl,
+              TextFormField(
+                initialValue: templatesVal,
+                onChanged: (v) => templatesVal = v,
                 decoration: InputDecoration(
                   labelText: _t(context, 'Vorlagen-Tab', 'Templates tab'),
                 ),
@@ -5878,16 +5915,16 @@ class _WorkspaceCustomizationCard extends StatelessWidget {
               await store.saveWorkspaceCustomization(
                 store.customization.copyWith(
                   tabLabels: {
-                    if (overviewCtrl.text.trim().isNotEmpty)
-                      'overview': overviewCtrl.text.trim(),
-                    if (projectsCtrl.text.trim().isNotEmpty)
-                      'projects': projectsCtrl.text.trim(),
-                    if (inventoryCtrl.text.trim().isNotEmpty)
-                      'inventory': inventoryCtrl.text.trim(),
-                    if (shoppingCtrl.text.trim().isNotEmpty)
-                      'shopping': shoppingCtrl.text.trim(),
-                    if (templatesCtrl.text.trim().isNotEmpty)
-                      'templates': templatesCtrl.text.trim(),
+                    if (overviewVal.trim().isNotEmpty)
+                      'overview': overviewVal.trim(),
+                    if (projectsVal.trim().isNotEmpty)
+                      'projects': projectsVal.trim(),
+                    if (inventoryVal.trim().isNotEmpty)
+                      'inventory': inventoryVal.trim(),
+                    if (shoppingVal.trim().isNotEmpty)
+                      'shopping': shoppingVal.trim(),
+                    if (templatesVal.trim().isNotEmpty)
+                      'templates': templatesVal.trim(),
                   },
                 ),
               );
@@ -5898,11 +5935,6 @@ class _WorkspaceCustomizationCard extends StatelessWidget {
         ],
       ),
     );
-    overviewCtrl.dispose();
-    projectsCtrl.dispose();
-    inventoryCtrl.dispose();
-    shoppingCtrl.dispose();
-    templatesCtrl.dispose();
     if (saved == true) onChanged();
   }
 

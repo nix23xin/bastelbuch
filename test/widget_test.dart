@@ -692,4 +692,73 @@ void main() {
 
     expect(deleted, isTrue);
   });
+
+  testWidgets('OverviewPage erlaubt Umbenennen von Werkbank per Antippen',
+      (WidgetTester tester) async {
+    final store = ProjectStore();
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('de'),
+      supportedLocales: const [Locale('de'), Locale('en')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      home: Scaffold(
+        body: OverviewPage(
+          store: store,
+          projects: const [],
+          materials: const [],
+          onAction: (_) {},
+          onOpenProjects: () {},
+          onMaterialAssigned: (_) async {},
+        ),
+      ),
+    ));
+
+    expect(find.text('Deine Werkbank'), findsOneWidget);
+    await tester.tap(find.text('Deine Werkbank'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bereich umbenennen'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'Mein Schreibtisch');
+    await tester.tap(find.text('Speichern'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mein Schreibtisch'), findsOneWidget);
+    expect(store.customization.workbenchTitle, equals('Mein Schreibtisch'));
+  });
+
+  testWidgets('ProjectDetailPage öffnet Projekt-Code-Teilen-Dialog im Dark Mode',
+      (WidgetTester tester) async {
+    final store = ProjectStore();
+    final project = CraftProject(
+      id: 'p-share-ui',
+      title: 'Werkbank-Leuchte',
+      status: ProjectStatus.inWork,
+      steps: [const ProjectStep(title: 'Holz zuschneiden')],
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      themeMode: ThemeMode.dark,
+      darkTheme: ThemeData.dark(useMaterial3: true),
+      locale: const Locale('de'),
+      supportedLocales: const [Locale('de'), Locale('en')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      home: ProjectDetailPage(
+        initialProject: project,
+        store: store,
+        materials: const [],
+        onProjectChanged: (_) async {},
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Zähler erhöhen'), findsOneWidget);
+    expect(find.byTooltip('Mit Projekt-Code teilen'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Mit Projekt-Code teilen'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Projekt mit Code teilen'), findsOneWidget);
+    final code = store.customization.projectShareCodes['p-share-ui'] ?? '';
+    expect(code.length, equals(19)); // XXXX-XXXX-XXXX-XXXX
+    expect(find.textContaining('BASTELBUCH_SHARE_V1:'), findsOneWidget);
+  });
 }

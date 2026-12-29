@@ -66,53 +66,81 @@ alter table public.material_permissions enable row level security;
 -- 5. RLS-Policies für `projects`
 drop policy if exists "projects_owner_all" on public.projects;
 create policy "projects_owner_all" on public.projects
-  for all
-  using (auth.uid() = owner_id)
-  with check (auth.uid() = owner_id);
+  for all to authenticated
+  using ((select auth.uid()) = owner_id)
+  with check ((select auth.uid()) = owner_id);
 
 -- 6. RLS-Policies für `materials`
 drop policy if exists "materials_owner_all" on public.materials;
 create policy "materials_owner_all" on public.materials
-  for all
-  using (auth.uid() = owner_id)
-  with check (auth.uid() = owner_id);
+  for all to authenticated
+  using ((select auth.uid()) = owner_id)
+  with check ((select auth.uid()) = owner_id);
 
 -- 7. RLS-Policies für `templates`
 drop policy if exists "templates_owner_all" on public.templates;
 create policy "templates_owner_all" on public.templates
-  for all
-  using (auth.uid() = owner_id)
-  with check (auth.uid() = owner_id);
+  for all to authenticated
+  using ((select auth.uid()) = owner_id)
+  with check ((select auth.uid()) = owner_id);
 
 -- 8. RLS-Policies für `project_permissions`
 drop policy if exists "project_permissions_owner_all" on public.project_permissions;
-create policy "project_permissions_owner_all" on public.project_permissions
-  for all
-  using (auth.uid() = owner_id)
-  with check (auth.uid() = owner_id);
-
 drop policy if exists "project_permissions_member_read" on public.project_permissions;
-create policy "project_permissions_member_read" on public.project_permissions
-  for select
+drop policy if exists "project_permissions_select" on public.project_permissions;
+drop policy if exists "project_permissions_owner_insert" on public.project_permissions;
+drop policy if exists "project_permissions_owner_update" on public.project_permissions;
+drop policy if exists "project_permissions_owner_delete" on public.project_permissions;
+
+create policy "project_permissions_select" on public.project_permissions
+  for select to authenticated
   using (
-    user_id = auth.uid()::text
-    or user_id = (auth.jwt() ->> 'email')
+    (select auth.uid()) = owner_id
+    or user_id = (select auth.uid())::text
+    or user_id = ((select auth.jwt()) ->> 'email')
   );
+
+create policy "project_permissions_owner_insert" on public.project_permissions
+  for insert to authenticated
+  with check ((select auth.uid()) = owner_id);
+
+create policy "project_permissions_owner_update" on public.project_permissions
+  for update to authenticated
+  using ((select auth.uid()) = owner_id)
+  with check ((select auth.uid()) = owner_id);
+
+create policy "project_permissions_owner_delete" on public.project_permissions
+  for delete to authenticated
+  using ((select auth.uid()) = owner_id);
 
 -- 9. RLS-Policies für `material_permissions`
 drop policy if exists "material_permissions_owner_all" on public.material_permissions;
-create policy "material_permissions_owner_all" on public.material_permissions
-  for all
-  using (auth.uid() = owner_id)
-  with check (auth.uid() = owner_id);
-
 drop policy if exists "material_permissions_member_read" on public.material_permissions;
-create policy "material_permissions_member_read" on public.material_permissions
-  for select
+drop policy if exists "material_permissions_select" on public.material_permissions;
+drop policy if exists "material_permissions_owner_insert" on public.material_permissions;
+drop policy if exists "material_permissions_owner_update" on public.material_permissions;
+drop policy if exists "material_permissions_owner_delete" on public.material_permissions;
+
+create policy "material_permissions_select" on public.material_permissions
+  for select to authenticated
   using (
-    user_id = auth.uid()::text
-    or user_id = (auth.jwt() ->> 'email')
+    (select auth.uid()) = owner_id
+    or user_id = (select auth.uid())::text
+    or user_id = ((select auth.jwt()) ->> 'email')
   );
+
+create policy "material_permissions_owner_insert" on public.material_permissions
+  for insert to authenticated
+  with check ((select auth.uid()) = owner_id);
+
+create policy "material_permissions_owner_update" on public.material_permissions
+  for update to authenticated
+  using ((select auth.uid()) = owner_id)
+  with check ((select auth.uid()) = owner_id);
+
+create policy "material_permissions_owner_delete" on public.material_permissions
+  for delete to authenticated
+  using ((select auth.uid()) = owner_id);
 
 -- 10. Selbstständige Konto-Löschung (Store-Pflicht für App Store & Play Store)
 create or replace function public.delete_user()
@@ -147,32 +175,32 @@ on conflict (id) do nothing;
 
 drop policy if exists "bastelbuch_photos_owner_select" on storage.objects;
 create policy "bastelbuch_photos_owner_select" on storage.objects
-  for select
+  for select to authenticated
   using (
     bucket_id = 'bastelbuch-photos'
-    and auth.uid()::text = (storage.foldername(name))[1]
+    and (select auth.uid())::text = (storage.foldername(name))[1]
   );
 
 drop policy if exists "bastelbuch_photos_owner_insert" on storage.objects;
 create policy "bastelbuch_photos_owner_insert" on storage.objects
-  for insert
+  for insert to authenticated
   with check (
     bucket_id = 'bastelbuch-photos'
-    and auth.uid()::text = (storage.foldername(name))[1]
+    and (select auth.uid())::text = (storage.foldername(name))[1]
   );
 
 drop policy if exists "bastelbuch_photos_owner_update" on storage.objects;
 create policy "bastelbuch_photos_owner_update" on storage.objects
-  for update
+  for update to authenticated
   using (
     bucket_id = 'bastelbuch-photos'
-    and auth.uid()::text = (storage.foldername(name))[1]
+    and (select auth.uid())::text = (storage.foldername(name))[1]
   );
 
 drop policy if exists "bastelbuch_photos_owner_delete" on storage.objects;
 create policy "bastelbuch_photos_owner_delete" on storage.objects
-  for delete
+  for delete to authenticated
   using (
     bucket_id = 'bastelbuch-photos'
-    and auth.uid()::text = (storage.foldername(name))[1]
+    and (select auth.uid())::text = (storage.foldername(name))[1]
   );
