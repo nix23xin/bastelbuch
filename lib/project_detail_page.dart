@@ -7,13 +7,37 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:bastelprojekt_app/project_store.dart';
 
-const _dpInk = Color(0xFF203842);
-const _dpBlue = Color(0xFF315D6E);
-const _dpBlueWash = Color(0xFFE2ECEF);
+const _dpInk = Color(0xFF111827);
+const _dpBlue = Color(0xFF0066FF);
+const _dpBlueWash = Color(0xFFDAE1FF);
 const _dpCanvas = Color(0xFFF3F6F5);
-const _dpLine = Color(0xFFD8E1E1);
+const _dpLine = Color(0xFFC0C6DB);
 const _dpThread = Color(0xFFD2A94F);
-const _dpMuted = Color(0xFF64777D);
+const _dpMuted = Color(0xFF404758);
+
+Color _dpStatusBgColor(ProjectStatus status) {
+  switch (status) {
+    case ProjectStatus.planned:
+      return const Color(0xFFFFB800);
+    case ProjectStatus.inWork:
+      return const Color(0xFF0066FF);
+    case ProjectStatus.paused:
+      return const Color(0xFFFF2E63);
+    case ProjectStatus.completed:
+      return const Color(0xFF00C853);
+  }
+}
+
+Color _dpStatusFgColor(ProjectStatus status) {
+  switch (status) {
+    case ProjectStatus.planned:
+    case ProjectStatus.completed:
+      return const Color(0xFF111827);
+    case ProjectStatus.inWork:
+    case ProjectStatus.paused:
+      return Colors.white;
+  }
+}
 
 String _dpT(BuildContext context, String de, String en) {
   final code = Localizations.maybeLocaleOf(context)?.languageCode ?? 'de';
@@ -503,6 +527,10 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
     final doneSteps = _project.steps.where((s) => s.isDone).length;
     final totalSteps = _project.steps.length;
     final percent = (_project.progress * 100).round();
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final borderStrong =
+        isDark ? Colors.white.withValues(alpha: 0.26) : _dpInk;
 
     return DefaultTabController(
       length: 4,
@@ -512,6 +540,7 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
           title: Text(
             _project.title,
             overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w900),
           ),
           actions: [
             IconButton(
@@ -532,49 +561,81 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
               ),
             if (widget.onDeleteProject != null)
               IconButton(
-                icon: const Icon(Icons.delete_outline, color: Colors.red),
+                icon: const Icon(Icons.delete_outline, color: Color(0xFFFF2E63)),
                 tooltip: 'Projekt löschen',
                 onPressed: _handleDelete,
               ),
           ],
           bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(48),
-            child: TabBar(
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              indicatorColor: Theme.of(context).colorScheme.primary,
-              labelColor: Theme.of(context).colorScheme.primary,
-              unselectedLabelColor:
-                  Theme.of(context).colorScheme.onSurfaceVariant,
-              tabs: [
-                Tab(
-                  icon: const Icon(Icons.layers_outlined, size: 18),
-                  text:
-                      '${_dpT(context, 'Übersicht', 'Overview')} ($doneSteps/$totalSteps)',
+            preferredSize: const Size.fromHeight(62),
+            child: Container(
+              margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? scheme.surfaceContainerHigh
+                    : const Color(0xFFEEF0FF),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: borderStrong, width: 2),
+              ),
+              child: TabBar(
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                indicatorSize: TabBarIndicatorSize.tab,
+                dividerColor: Colors.transparent,
+                indicator: BoxDecoration(
+                  color: scheme.primary,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: borderStrong, width: 1.5),
                 ),
-                Tab(
-                  icon: const Icon(Icons.sticky_note_2_outlined, size: 18),
-                  text:
-                      '${_dpT(context, 'Notizen', 'Notes')} (${_notes.length})',
+                labelColor: Colors.white,
+                labelStyle: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
                 ),
-                Tab(
-                  icon: const Icon(Icons.chat_bubble_outline, size: 18),
-                  text:
-                      '${_dpT(context, 'Anmerkungen', 'Comments')} (${_comments.length})',
+                unselectedLabelColor:
+                    isDark ? Colors.white70 : _dpInk,
+                unselectedLabelStyle: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
                 ),
-                Tab(
-                  icon: const Icon(Icons.timeline_rounded, size: 18),
-                  text: 'Timeline (${_timeline.length})',
-                ),
-              ],
+                tabs: [
+                  Tab(
+                    height: 40,
+                    iconMargin: const EdgeInsets.only(bottom: 2),
+                    icon: const Icon(Icons.layers_outlined, size: 16),
+                    text:
+                        '${_dpT(context, 'Übersicht', 'Overview')} ($doneSteps/$totalSteps)',
+                  ),
+                  Tab(
+                    height: 40,
+                    iconMargin: const EdgeInsets.only(bottom: 2),
+                    icon: const Icon(Icons.sticky_note_2_outlined, size: 16),
+                    text:
+                        '${_dpT(context, 'Notizen', 'Notes')} (${_notes.length})',
+                  ),
+                  Tab(
+                    height: 40,
+                    iconMargin: const EdgeInsets.only(bottom: 2),
+                    icon: const Icon(Icons.chat_bubble_outline, size: 16),
+                    text:
+                        '${_dpT(context, 'Anmerkungen', 'Comments')} (${_comments.length})',
+                  ),
+                  Tab(
+                    height: 40,
+                    iconMargin: const EdgeInsets.only(bottom: 2),
+                    icon: const Icon(Icons.timeline_rounded, size: 16),
+                    text: 'Timeline (${_timeline.length})',
+                  ),
+                ],
+              ),
             ),
           ),
         ),
         body: Column(
           children: [
-            // Kompakter Hero-Kopf über allen Tabs
+            // Kompakter Stitch-Hero-Kopf über allen Tabs
             _buildHeroBanner(context, percent, doneSteps, totalSteps),
-            const Divider(height: 1, color: _dpLine),
             Expanded(
               child: TabBarView(
                 children: [
@@ -598,7 +659,13 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
     int totalSteps,
   ) {
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final borderStrong =
+        isDark ? Colors.white.withValues(alpha: 0.26) : _dpInk;
     final hasPhoto = _project.photoPaths.isNotEmpty;
+    final statusBg = _dpStatusBgColor(_project.status);
+    final statusFg = _dpStatusFgColor(_project.status);
+
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -609,8 +676,11 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
               ? [Colors.black87, scheme.primary.withValues(alpha: 0.85)]
               : [
                   scheme.primary,
-                  Color.lerp(scheme.primary, scheme.secondary, 0.35)!,
+                  Color.lerp(scheme.secondary, const Color(0xFFBD0041), 0.42)!,
                 ],
+        ),
+        border: Border(
+          bottom: BorderSide(color: borderStrong, width: 2),
         ),
       ),
       child: Stack(
@@ -657,33 +727,43 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               InkWell(
-                                borderRadius: BorderRadius.circular(20),
+                                borderRadius: BorderRadius.circular(999),
                                 onTap: _cycleStatus,
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 11, vertical: 5),
+                                    horizontal: 11,
+                                    vertical: 5,
+                                  ),
                                   decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.22),
-                                    borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.45),
-                                    ),
+                                    color: statusBg,
+                                    borderRadius: BorderRadius.circular(999),
+                                    border:
+                                        Border.all(color: _dpInk, width: 2),
+                                    boxShadow: const [
+                                      BoxShadow(
+                                        color: _dpInk,
+                                        blurRadius: 0,
+                                        offset: Offset(0, 2),
+                                      ),
+                                    ],
                                   ),
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      const Icon(Icons.refresh_rounded,
-                                          size: 14, color: Colors.white),
+                                      Icon(
+                                        Icons.refresh_rounded,
+                                        size: 14,
+                                        color: statusFg,
+                                      ),
                                       const SizedBox(width: 5),
                                       Text(
                                         _dpStatusLabel(
                                           context,
                                           _project.status,
                                         ),
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w700,
+                                        style: TextStyle(
+                                          color: statusFg,
+                                          fontWeight: FontWeight.w900,
                                           fontSize: 12,
                                         ),
                                       ),
@@ -714,53 +794,101 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                           ),
                         ),
                         const SizedBox(width: 12),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              '$percent%',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 22,
-                                fontWeight: FontWeight.w800,
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: percent >= 100
+                                ? const Color(0xFF00C853)
+                                : const Color(0xFFFFB800),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: _dpInk, width: 2),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: _dpInk,
+                                blurRadius: 0,
+                                offset: Offset(0, 2),
                               ),
-                            ),
-                            Text(
-                              '$doneSteps / $totalSteps',
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.85),
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
+                            ],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                '$percent%',
+                                style: const TextStyle(
+                                  color: _dpInk,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w900,
+                                  height: 1.05,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
                               ),
-                            ),
-                          ],
+                              Text(
+                                '$doneSteps / $totalSteps',
+                                style: const TextStyle(
+                                  color: _dpInk,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 12),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: LinearProgressIndicator(
-                        value: _project.progress,
-                        minHeight: 8,
-                        backgroundColor: Colors.white.withValues(alpha: 0.25),
-                        color: Colors.white,
+                    Container(
+                      height: 14,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF111827).withValues(alpha: 0.65),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: _dpInk, width: 2),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(999),
+                        child: LinearProgressIndicator(
+                          value: _project.progress,
+                          minHeight: 10,
+                          backgroundColor: Colors.transparent,
+                          color: percent >= 100
+                              ? const Color(0xFF00C853)
+                              : const Color(0xFFFFB800),
+                        ),
                       ),
                     ),
                     if (_project.tags.isNotEmpty) ...[
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 10),
                       Wrap(
-                        spacing: 8,
+                        spacing: 6,
                         runSpacing: 4,
                         children: _project.tags
-                            .map((t) => Text(
-                                  '#$t',
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.9),
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
+                            .map(
+                              (t) => Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _dpInk,
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.25),
+                                    width: 1.2,
                                   ),
-                                ))
+                                ),
+                                child: Text(
+                                  '#$t',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                            )
                             .toList(),
                       ),
                     ],
@@ -776,22 +904,30 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
 
   Widget _heroPill(IconData icon, String label) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.24),
-        borderRadius: BorderRadius.circular(20),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: _dpInk, width: 2),
+        boxShadow: const [
+          BoxShadow(
+            color: _dpInk,
+            blurRadius: 0,
+            offset: Offset(0, 2),
+          ),
+        ],
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: Colors.white),
+          Icon(icon, size: 13, color: _dpInk),
           const SizedBox(width: 4),
           Text(
             label,
             style: const TextStyle(
-              color: Colors.white,
+              color: _dpInk,
               fontSize: 11,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w800,
             ),
           ),
         ],
@@ -829,6 +965,14 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
 
   Widget _buildOverviewTab(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final borderStrong =
+        isDark ? Colors.white.withValues(alpha: 0.26) : _dpInk;
+    final tactileShadow = BoxShadow(
+      color: isDark ? Colors.black.withValues(alpha: 0.55) : _dpInk,
+      blurRadius: 0,
+      offset: const Offset(0, 4),
+    );
     final unassigned = widget.materials
         .where((m) => !_project.materials.any((u) => u.materialId == m.id))
         .toList();
@@ -836,9 +980,14 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
     return _buildTabScrollView(
       controller: _overviewScroll,
       children: [
-        // Krafio-Anker: „Wo ich aufgehört habe“
-        Card(
-          color: scheme.primaryContainer.withValues(alpha: 0.55),
+        // Stitch Amber-Soft Anker: „Wo ich aufgehört habe“
+        Container(
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF3A2A05) : const Color(0xFFFFDEA8),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: borderStrong, width: 2),
+            boxShadow: [tactileShadow],
+          ),
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -846,7 +995,12 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
               children: [
                 Row(
                   children: [
-                    Icon(Icons.bookmark_outline_rounded, color: scheme.primary),
+                    Icon(
+                      Icons.bookmark_rounded,
+                      color: isDark
+                          ? const Color(0xFFFFB800)
+                          : const Color(0xFF271900),
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -856,19 +1010,33 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                           'Where I left off',
                         ),
                         style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              color: scheme.primary,
-                              fontWeight: FontWeight.w700,
+                              color: isDark
+                                  ? const Color(0xFFFFDEA8)
+                                  : const Color(0xFF271900),
+                              fontWeight: FontWeight.w900,
                             ),
                       ),
                     ),
-                    TextButton.icon(
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: _dpInk,
+                        foregroundColor: Colors.white,
+                        side: BorderSide(
+                          color: isDark ? Colors.white24 : _dpInk,
+                          width: 2,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                      ),
                       onPressed: _saveWhereILeftOff,
                       icon: const Icon(Icons.save_outlined, size: 16),
                       label: Text(_dpT(context, 'Speichern', 'Save')),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 TextField(
                   controller: _leftOffController,
                   maxLines: 2,
@@ -876,7 +1044,7 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                     hintText:
                         'Nächster Schritt beim Weitermachen (z. B. „Reihe 14, Kante noch schleifen“)',
                     filled: true,
-                    fillColor: Theme.of(context).colorScheme.surface,
+                    fillColor: isDark ? scheme.surface : Colors.white,
                     border: const OutlineInputBorder(),
                     isDense: true,
                   ),
@@ -887,11 +1055,28 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
         ),
         const SizedBox(height: 14),
 
-        // Krafio-Werkzeuge: Session-Timer + großer Zähler
+        // Stitch Werkzeuge: Dunkle Werkstatt-Stoppuhr + Taktiler Zähler
         LayoutBuilder(
           builder: (context, constraints) {
             final compact = constraints.maxWidth < 600;
-            final timerCard = Card(
+            final timerCard = Container(
+              decoration: BoxDecoration(
+                color: const Color(0xFF111827),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.28)
+                      : _dpInk,
+                  width: 2,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: isDark ? Colors.black54 : scheme.primary,
+                    blurRadius: 0,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
@@ -899,12 +1084,33 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.timer_outlined, color: scheme.primary),
-                        const SizedBox(width: 8),
-                        Text(
-                          _dpT(context, 'Session-Timer', 'Session timer'),
-                          style: Theme.of(context).textTheme.titleMedium,
+                        const Icon(
+                          Icons.timer_rounded,
+                          color: Color(0xFFFFB800),
+                          size: 20,
                         ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _dpT(context, 'Session-Timer', 'Session timer'),
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(
+                                  color: const Color(0xFFFFB800),
+                                  fontWeight: FontWeight.w900,
+                                ),
+                          ),
+                        ),
+                        if (_timerRunning)
+                          Container(
+                            width: 10,
+                            height: 10,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF00C853),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
                       ],
                     ),
                     const SizedBox(height: 10),
@@ -912,15 +1118,29 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                       _formatDuration(_sessionElapsed),
                       style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                             fontFeatures: const [FontFeature.tabularFigures()],
-                            color: scheme.primary,
+                            color: Colors.white,
+                            fontSize: 30,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.0,
                           ),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
                     Wrap(
                       spacing: 8,
                       runSpacing: 6,
                       children: [
                         FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: _timerRunning
+                                ? const Color(0xFFFF2E63)
+                                : const Color(0xFF00C853),
+                            foregroundColor:
+                                _timerRunning ? Colors.white : _dpInk,
+                            side: const BorderSide(
+                              color: Colors.white24,
+                              width: 2,
+                            ),
+                          ),
                           onPressed: _toggleTimer,
                           icon: Icon(
                             _timerRunning
@@ -931,6 +1151,18 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                           label: Text(_timerRunning ? 'Pause' : 'Start'),
                         ),
                         OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: _sessionElapsed.inSeconds > 0
+                                ? Colors.white
+                                : Colors.white.withValues(alpha: 0.14),
+                            foregroundColor: _sessionElapsed.inSeconds > 0
+                                ? _dpInk
+                                : Colors.white54,
+                            side: const BorderSide(
+                              color: Colors.white24,
+                              width: 2,
+                            ),
+                          ),
                           onPressed: _sessionElapsed.inSeconds > 0
                               ? _logSessionTime
                               : null,
@@ -944,7 +1176,13 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
               ),
             );
 
-            final counterCard = Card(
+            final counterCard = Container(
+              decoration: BoxDecoration(
+                color: isDark ? scheme.surface : Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: borderStrong, width: 2),
+                boxShadow: [tactileShadow],
+              ),
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
@@ -957,7 +1195,10 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                         Expanded(
                           child: Text(
                             _dpT(context, 'Zähler', 'Counter'),
-                            style: Theme.of(context).textTheme.titleMedium,
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w900),
                           ),
                         ),
                         if (_project.counterValue > 0)
@@ -969,38 +1210,93 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                           ),
                       ],
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        IconButton.filledTonal(
-                          iconSize: 28,
-                          tooltip: _dpT(context, 'Zähler verringern', 'Decrease counter'),
-                          onPressed: _project.counterValue > 0
-                              ? () => _updateProject(
-                                    _project.copyWith(
-                                      counterValue: _project.counterValue - 1,
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: _project.counterValue > 0
+                                ? const Color(0xFFFFD9DC)
+                                : scheme.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: borderStrong, width: 2),
+                            boxShadow: isDark
+                                ? null
+                                : const [
+                                    BoxShadow(
+                                      color: _dpInk,
+                                      blurRadius: 0,
+                                      offset: Offset(0, 2),
                                     ),
-                                  )
-                              : null,
-                          icon: const Icon(Icons.remove_rounded),
+                                  ],
+                          ),
+                          child: IconButton(
+                            iconSize: 26,
+                            color: _dpInk,
+                            tooltip: _dpT(
+                              context,
+                              'Zähler verringern',
+                              'Decrease counter',
+                            ),
+                            onPressed: _project.counterValue > 0
+                                ? () => _updateProject(
+                                      _project.copyWith(
+                                        counterValue: _project.counterValue - 1,
+                                      ),
+                                    )
+                                : null,
+                            icon: const Icon(Icons.remove_rounded),
+                          ),
                         ),
                         Text(
                           '${_project.counterValue}',
                           style: Theme.of(context)
                               .textTheme
                               .headlineMedium
-                              ?.copyWith(color: scheme.primary),
+                              ?.copyWith(
+                                fontSize: 32,
+                                fontWeight: FontWeight.w900,
+                                color: scheme.onSurface,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures()
+                                ],
+                              ),
                         ),
-                        IconButton.filled(
-                          iconSize: 28,
-                          tooltip: _dpT(context, 'Zähler erhöhen', 'Increase counter'),
-                          onPressed: () => _updateProject(
-                            _project.copyWith(
-                              counterValue: _project.counterValue + 1,
-                            ),
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFB800),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: borderStrong, width: 2),
+                            boxShadow: isDark
+                                ? null
+                                : const [
+                                    BoxShadow(
+                                      color: _dpInk,
+                                      blurRadius: 0,
+                                      offset: Offset(0, 2),
+                                    ),
+                                  ],
                           ),
-                          icon: const Icon(Icons.add_rounded),
+                          child: IconButton(
+                            iconSize: 26,
+                            color: _dpInk,
+                            tooltip: _dpT(
+                              context,
+                              'Zähler erhöhen',
+                              'Increase counter',
+                            ),
+                            onPressed: () => _updateProject(
+                              _project.copyWith(
+                                counterValue: _project.counterValue + 1,
+                              ),
+                            ),
+                            icon: const Icon(Icons.add_rounded),
+                          ),
                         ),
                       ],
                     ),
@@ -1110,62 +1406,88 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                     itemBuilder: (context, i) {
                       final step = _project.steps[i];
                       final stepScheme = Theme.of(context).colorScheme;
+                      final stepDark =
+                          Theme.of(context).brightness == Brightness.dark;
+                      final stepBorder = stepDark
+                          ? Colors.white.withValues(alpha: 0.26)
+                          : _dpInk;
+                      final doneBg = stepDark
+                          ? const Color(0xFF08381A)
+                          : const Color(0xFFC6FFC6);
+                      final doneFg = stepDark
+                          ? const Color(0xFFC6FFC6)
+                          : const Color(0xFF002108);
                       return Container(
                         key: ValueKey('step_${i}_${step.title}'),
-                        margin: const EdgeInsets.only(bottom: 6),
+                        margin: const EdgeInsets.only(bottom: 8),
                         decoration: BoxDecoration(
                           color: step.isDone
-                              ? stepScheme.primaryContainer.withValues(alpha: 0.35)
-                              : stepScheme.surfaceContainerLow,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: stepScheme.outlineVariant),
+                              ? doneBg
+                              : (stepDark
+                                  ? stepScheme.surfaceContainerLow
+                                  : Colors.white),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: stepBorder, width: 2),
+                          boxShadow: stepDark
+                              ? null
+                              : const [
+                                  BoxShadow(
+                                    color: _dpInk,
+                                    blurRadius: 0,
+                                    offset: Offset(0, 2),
+                                  ),
+                                ],
                         ),
                         child: ListTile(
                           dense: true,
                           leading: Semantics(
                             label: step.title,
                             child: Checkbox(
-                            value: step.isDone,
-                            onChanged: (v) async {
-                              final checked = v ?? false;
-                              final steps =
-                                  List<ProjectStep>.from(_project.steps);
-                              steps[i] = steps[i].copyWith(isDone: checked);
-                              final allDone = steps.isNotEmpty &&
-                                  steps.every((s) => s.isDone);
-                              if (allDone && checked) {
-                                HapticFeedback.mediumImpact();
-                              } else {
-                                HapticFeedback.lightImpact();
-                              }
-                              await _updateProject(
-                                _project.copyWith(steps: steps),
-                              );
-                              if (allDone && checked && context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      _dpT(
-                                        context,
-                                        'Alle Arbeitsschritte erledigt! 🎉',
-                                        'All steps completed! 🎉',
-                                      ),
-                                    ),
-                                    behavior: SnackBarBehavior.floating,
-                                    duration: const Duration(seconds: 2),
-                                  ),
+                              value: step.isDone,
+                              activeColor: const Color(0xFF00C853),
+                              checkColor: _dpInk,
+                              side: BorderSide(color: stepBorder, width: 2),
+                              onChanged: (v) async {
+                                final checked = v ?? false;
+                                final steps =
+                                    List<ProjectStep>.from(_project.steps);
+                                steps[i] = steps[i].copyWith(isDone: checked);
+                                final allDone = steps.isNotEmpty &&
+                                    steps.every((s) => s.isDone);
+                                if (allDone && checked) {
+                                  HapticFeedback.mediumImpact();
+                                } else {
+                                  HapticFeedback.lightImpact();
+                                }
+                                await _updateProject(
+                                  _project.copyWith(steps: steps),
                                 );
-                              }
-                            },
-                          ),
+                                if (allDone && checked && context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        _dpT(
+                                          context,
+                                          'Alle Arbeitsschritte erledigt! 🎉',
+                                          'All steps completed! 🎉',
+                                        ),
+                                      ),
+                                      behavior: SnackBarBehavior.floating,
+                                      duration: const Duration(seconds: 2),
+                                    ),
+                                  );
+                                }
+                              },
+                            ),
                           ),
                           title: Text(
                             step.title,
                             style: TextStyle(
+                              color: step.isDone ? doneFg : stepScheme.onSurface,
                               decoration: step.isDone
                                   ? TextDecoration.lineThrough
                                   : null,
-                              fontWeight: FontWeight.w500,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           subtitle: step.dueDate != null
@@ -1861,27 +2183,59 @@ class _MetricBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final borderStrong =
+        isDark ? Colors.white.withValues(alpha: 0.26) : _dpInk;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardTheme.color ?? Colors.white,
+        color: isDark ? scheme.surface : Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _dpLine),
+        border: Border.all(color: borderStrong, width: 2),
+        boxShadow: isDark
+            ? null
+            : const [
+                BoxShadow(
+                  color: _dpInk,
+                  blurRadius: 0,
+                  offset: Offset(0, 2),
+                ),
+              ],
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 16, color: _dpBlue),
-          const SizedBox(width: 6),
+          Container(
+            width: 26,
+            height: 26,
+            decoration: BoxDecoration(
+              color: scheme.primaryContainer,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: borderStrong, width: 1.5),
+            ),
+            child: Icon(
+              icon,
+              size: 14,
+              color: isDark ? Colors.white : _dpInk,
+            ),
+          ),
+          const SizedBox(width: 7),
           Text(
             '$label: ',
-            style: const TextStyle(fontSize: 12, color: _dpMuted),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: isDark ? Colors.white70 : _dpMuted,
+            ),
           ),
           Text(
             value,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w900,
+              color: scheme.onSurface,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ],

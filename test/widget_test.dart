@@ -765,4 +765,57 @@ void main() {
     expect(code.length, equals(19)); // XXXX-XXXX-XXXX-XXXX
     expect(find.textContaining('BASTELBUCH_SHARE_V1:'), findsOneWidget);
   });
+
+  testWidgets('Stitch Neo-Tactile Brand Header, Hero und Werkzeuge rendern',
+      (WidgetTester tester) async {
+    final store = ProjectStore();
+    await tester.pumpWidget(BastelApp(
+      store: store,
+      cloudSync: CloudSyncService(),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bastelbuch'), findsOneWidget);
+    expect(find.text('Aktiv heute'), findsOneWidget);
+    expect(find.text('GESAMT'), findsOneWidget);
+    expect(find.text('Werkstücke'), findsOneWidget);
+    expect(find.text('Fertig'), findsOneWidget);
+    expect(find.text('Im Lager'), findsOneWidget);
+    expect(find.text('Projekt anlegen'), findsOneWidget);
+    expect(find.text('Aus GitHub'), findsOneWidget);
+    expect(find.text('Material hinzufügen'), findsOneWidget);
+  });
+
+  testWidgets('ProjectDetailPage rendert Stoppuhr, Zähler und erledigten Schritt',
+      (WidgetTester tester) async {
+    final store = ProjectStore();
+    final project = CraftProject(
+      id: 'p-stitch-detail',
+      title: 'Hocker',
+      status: ProjectStatus.inWork,
+      steps: const [
+        ProjectStep(title: 'Beine schleifen', isDone: true),
+        ProjectStep(title: 'Ölen', isDone: false),
+      ],
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('de'),
+      supportedLocales: const [Locale('de'), Locale('en')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      home: ProjectDetailPage(
+        initialProject: project,
+        store: store,
+        materials: const [],
+        onProjectChanged: (_) async {},
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Session-Timer'), findsOneWidget);
+    expect(find.text('Zähler'), findsOneWidget);
+    expect(find.text('Beine schleifen'), findsOneWidget);
+    expect(find.text('Ölen'), findsOneWidget);
+    expect(find.text('50%'), findsOneWidget);
+  });
 }
