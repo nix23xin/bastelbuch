@@ -1999,7 +1999,11 @@ class CloudSyncService {
   String? _deviceId;
 
   SupabaseClient get _supabase {
-    _client ??= SupabaseClient(_supabaseUrl, _supabaseAnonKey);
+    _client ??= SupabaseClient(
+      _supabaseUrl,
+      _supabaseAnonKey,
+      authOptions: const AuthClientOptions(authFlowType: AuthFlowType.implicit),
+    );
     return _client!;
   }
 
