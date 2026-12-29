@@ -864,4 +864,88 @@ void main() {
     expect(find.text('Schlüsselbrett'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('ProjectsPage bietet Duplizieren und Als Vorlage speichern',
+      (WidgetTester tester) async {
+    CraftProject? duplicated;
+    CraftProject? templated;
+    final project = CraftProject(
+      id: 'dup-1',
+      title: 'Tischlampe',
+      status: ProjectStatus.inWork,
+      steps: const [ProjectStep(title: 'Kabel ziehen', isDone: true)],
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('de'),
+      supportedLocales: const [Locale('de'), Locale('en')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      home: Scaffold(
+        body: ProjectsPage(
+          onAction: (_) {},
+          projects: [project],
+          onProjectDeleted: (_) async => false,
+          onProjectStatusChanged: (_) {},
+          onStepToggled: (_) {},
+          materials: const [],
+          onMaterialAssigned: (_) async {},
+          store: ProjectStore(),
+          onProjectDuplicated: (p) => duplicated = p,
+          onSaveAsTemplate: (p) => templated = p,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Mehr Aktionen').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Projekt duplizieren'));
+    await tester.pumpAndSettle();
+    expect(duplicated?.id, equals('dup-1'));
+
+    await tester.tap(find.byTooltip('Mehr Aktionen').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Als Vorlage speichern'));
+    await tester.pumpAndSettle();
+    expect(templated?.id, equals('dup-1'));
+  });
+
+  testWidgets('OverviewPage zeigt Werkbank-Statistik bei vorhandenen Projekten',
+      (WidgetTester tester) async {
+    final store = ProjectStore();
+    final projects = [
+      CraftProject(
+        id: 'st-1',
+        title: 'Regal',
+        status: ProjectStatus.inWork,
+        cost: 24.5,
+        timeSpentHours: 3.5,
+        steps: const [
+          ProjectStep(title: 'Sägen', isDone: true),
+          ProjectStep(title: 'Lackieren', isDone: false),
+        ],
+      ),
+    ];
+
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('de'),
+      supportedLocales: const [Locale('de'), Locale('en')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      home: Scaffold(
+        body: OverviewPage(
+          store: store,
+          projects: projects,
+          materials: const [],
+          onAction: (_) {},
+          onOpenProjects: () {},
+          onMaterialAssigned: (_) async {},
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Werkbank-Statistik'), findsOneWidget);
+    expect(find.text('1 / 2 Schritte erledigt'), findsOneWidget);
+    expect(find.text('3.5 Std. · 24.50 € gesamt'), findsOneWidget);
+  });
 }

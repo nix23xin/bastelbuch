@@ -453,6 +453,11 @@ class _AppShellState extends State<AppShell> {
     await _loadMaterials();
     await _loadTemplates();
     _scheduleAutoSave();
+    if (widget.store.syncEnabled &&
+        widget.cloudSync.isConfigured &&
+        widget.cloudSync.currentUserId != null) {
+      unawaited(_syncNow(silent: true));
+    }
     if (widget.store.getNotificationsEnabled()) {
       await _notificationService.initialize();
       await _notificationService.checkAndNotifyTriggers(
@@ -559,9 +564,9 @@ class _AppShellState extends State<AppShell> {
     });
   }
 
-  Future<void> _syncNow() async {
+  Future<void> _syncNow({bool silent = false}) async {
     if (!widget.store.syncEnabled || !widget.cloudSync.isConfigured) {
-      if (!mounted) return;
+      if (silent || !mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Cloud-Sync ist nicht aktiviert oder nicht konfiguriert.'),
@@ -572,7 +577,7 @@ class _AppShellState extends State<AppShell> {
     }
 
     if (widget.cloudSync.currentUserId == null) {
-      if (!mounted) return;
+      if (silent || !mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
@@ -587,7 +592,7 @@ class _AppShellState extends State<AppShell> {
     final result = await widget.store.syncProjectsWithConflicts();
     var finalProjects = result.merged;
 
-    if (result.conflicts.isNotEmpty && mounted) {
+    if (!silent && result.conflicts.isNotEmpty && mounted) {
       final choices = await showDialog<Map<String, bool>>(
         context: context,
         builder: (_) => _ConflictResolutionDialog(conflicts: result.conflicts),
@@ -642,6 +647,7 @@ class _AppShellState extends State<AppShell> {
       _materials = syncedMaterials;
       _templates = syncedTemplates;
     });
+    if (silent) return;
     final syncError =
         uploadError ?? downloadError ?? materialsError ?? templatesError;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -652,6 +658,64 @@ class _AppShellState extends State<AppShell> {
               : (result.conflicts.isEmpty
                   ? 'Synchronisation abgeschlossen (${finalProjects.length} Projekte, ${syncedMaterials.length} Materialien, ${syncedTemplates.length} Vorlagen).'
                   : 'Synchronisation abgeschlossen (${result.conflicts.length} Konflikt(e) gelöst).'),
+        ),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  void _duplicateProject(CraftProject project) {
+    final copy = CraftProject(
+      id: '${DateTime.now().millisecondsSinceEpoch}-copy',
+      title: '${project.title} (${_t(context, 'Kopie', 'Copy')})',
+      status: ProjectStatus.planned,
+      category: project.category,
+      tags: List<String>.from(project.tags),
+      steps: project.steps
+          .map((s) => ProjectStep(title: s.title, isDone: false))
+          .toList(),
+      materials: List<ProjectMaterialUsage>.from(project.materials),
+      cost: project.cost,
+      updatedAt: DateTime.now(),
+    );
+    setState(() => _projects.add(copy));
+    _scheduleAutoSave();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          _t(
+            context,
+            '„${project.title}“ dupliziert.',
+            'Duplicated "${project.title}".',
+          ),
+        ),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  void _saveProjectAsTemplate(CraftProject project) {
+    final template = ProjectTemplate(
+      id: 'tpl-${DateTime.now().millisecondsSinceEpoch}',
+      name: project.title,
+      category: project.category ?? 'Allgemein',
+      steps: project.steps
+          .map((s) => ProjectStep(title: s.title, isDone: false))
+          .toList(),
+      materials: List<ProjectMaterialUsage>.from(project.materials),
+      updatedAt: DateTime.now(),
+    );
+    setState(() => _templates.add(template));
+    _saveTemplates();
+    _scheduleAutoSave();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          _t(
+            context,
+            '„${project.title}“ als Vorlage gespeichert.',
+            'Saved "${project.title}" as template.',
+          ),
         ),
         behavior: SnackBarBehavior.floating,
       ),
@@ -702,6 +766,8 @@ class _AppShellState extends State<AppShell> {
           store: widget.store,
           currentUserId: widget.cloudSync.currentUserId,
           onSyncNow: _syncNow,
+          onProjectDuplicated: _duplicateProject,
+          onSaveAsTemplate: _saveProjectAsTemplate,
         );
       case 2:
         return InventoryPage(
@@ -1601,9 +1667,40 @@ class _OverviewPageState extends State<OverviewPage> {
           ],
         );
       case 'summary':
+        final totalHours = widget.projects.fold<double>(
+          0,
+          (sum, p) => sum + (p.timeSpentHours ?? 0),
+        );
+        final totalCost = widget.projects.fold<double>(
+          0,
+          (sum, p) => sum + (p.cost ?? 0),
+        );
+        final totalSteps = widget.projects.fold<int>(
+          0,
+          (sum, p) => sum + p.steps.length,
+        );
+        final doneSteps = widget.projects.fold<int>(
+          0,
+          (sum, p) => sum + p.steps.where((s) => s.isDone).length,
+        );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (widget.projects.isNotEmpty) ...[
+              _SummaryCard(
+                icon: Icons.bar_chart_rounded,
+                title: _t(context, 'Werkbank-Statistik', 'Workbench stats'),
+                value:
+                    '$doneSteps / $totalSteps ${_t(context, 'Schritte erledigt', 'steps done')}',
+                detail: _t(
+                  context,
+                  '${totalHours.toStringAsFixed(1)} Std. · ${totalCost.toStringAsFixed(2)} € gesamt',
+                  '${totalHours.toStringAsFixed(1)} hrs · €${totalCost.toStringAsFixed(2)} total',
+                ),
+                tint: const Color(0xFFC6FFC6),
+              ),
+              const SizedBox(height: 12),
+            ],
             LayoutBuilder(
               builder: (context, constraints) {
                 final compact = constraints.maxWidth < 560;
@@ -2106,6 +2203,8 @@ class ProjectsPage extends StatefulWidget {
     required this.store,
     this.currentUserId,
     this.onSyncNow,
+    this.onProjectDuplicated,
+    this.onSaveAsTemplate,
     super.key,
   });
 
@@ -2119,6 +2218,8 @@ class ProjectsPage extends StatefulWidget {
   final ProjectStore store;
   final String? currentUserId;
   final VoidCallback? onSyncNow;
+  final void Function(CraftProject)? onProjectDuplicated;
+  final void Function(CraftProject)? onSaveAsTemplate;
 
   @override
   State<ProjectsPage> createState() => _ProjectsPageState();
@@ -2192,10 +2293,12 @@ class _ProjectsPageState extends State<ProjectsPage> {
             Color(0xFFDAE1FF),
           ];
 
-    return Column(
-      children: [
-        // Fixierter (Sticky) Filter- & Hashtag-Balken – scrollt nicht weg
-        MouseRegion(
+    return SingleChildScrollView(
+      padding: const EdgeInsets.only(bottom: 96),
+      child: Column(
+        children: [
+          // Filter- & Hashtag-Block scrollt mit (nur Bastelbuch-AppBar bleibt oben)
+          MouseRegion(
           onEnter: (_) => setState(() => _tagsHovered = true),
           onExit: (_) => setState(() => _tagsHovered = false),
           child: Material(
@@ -2548,10 +2651,9 @@ class _ProjectsPageState extends State<ProjectsPage> {
             ),
           ),
         ),
-        // Scrollbare Projektliste darunter
-        Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
+          // Scrollbare Projektliste direkt darunter (im gemeinsamen Scroll)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 940),
@@ -2568,8 +2670,8 @@ class _ProjectsPageState extends State<ProjectsPage> {
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -2586,6 +2688,12 @@ class _ProjectsPageState extends State<ProjectsPage> {
         onStepToggled: (project) => widget.onStepToggled(project),
         onMaterialAssigned: (updated) async =>
             widget.onMaterialAssigned(updated),
+        onDuplicate: widget.onProjectDuplicated != null
+            ? () => widget.onProjectDuplicated!(project)
+            : null,
+        onSaveAsTemplate: widget.onSaveAsTemplate != null
+            ? () => widget.onSaveAsTemplate!(project)
+            : null,
       );
     }).toList();
   }
@@ -5570,6 +5678,8 @@ class _ProjectCard extends StatelessWidget {
     required this.onStatusChanged,
     required this.onStepToggled,
     required this.onMaterialAssigned,
+    this.onDuplicate,
+    this.onSaveAsTemplate,
   });
 
   final CraftProject project;
@@ -5580,6 +5690,8 @@ class _ProjectCard extends StatelessWidget {
   final void Function(CraftProject) onStatusChanged;
   final void Function(CraftProject) onStepToggled;
   final Future<void> Function(CraftProject) onMaterialAssigned;
+  final VoidCallback? onDuplicate;
+  final VoidCallback? onSaveAsTemplate;
 
   @override
   Widget build(BuildContext context) {
@@ -6004,6 +6116,62 @@ class _ProjectCard extends StatelessWidget {
                             }
                           },
                         ),
+                        if (onDuplicate != null || onSaveAsTemplate != null)
+                          PopupMenuButton<String>(
+                            tooltip: _t(context, 'Mehr Aktionen', 'More actions'),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 34,
+                              minHeight: 34,
+                            ),
+                            icon: Icon(
+                              Icons.more_vert_rounded,
+                              size: 18,
+                              color: isDark ? Colors.white70 : _ink,
+                            ),
+                            onSelected: (value) {
+                              if (value == 'duplicate') {
+                                onDuplicate?.call();
+                              } else if (value == 'template') {
+                                onSaveAsTemplate?.call();
+                              }
+                            },
+                            itemBuilder: (_) => [
+                              if (onDuplicate != null)
+                                PopupMenuItem<String>(
+                                  value: 'duplicate',
+                                  child: Row(
+                                    children: [
+                                      const Icon(Icons.copy_rounded, size: 18),
+                                      const SizedBox(width: 8),
+                                      Text(_t(
+                                        context,
+                                        'Projekt duplizieren',
+                                        'Duplicate project',
+                                      )),
+                                    ],
+                                  ),
+                                ),
+                              if (onSaveAsTemplate != null)
+                                PopupMenuItem<String>(
+                                  value: 'template',
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.bookmark_add_outlined,
+                                        size: 18,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Text(_t(
+                                        context,
+                                        'Als Vorlage speichern',
+                                        'Save as template',
+                                      )),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                          ),
                         IconButton(
                           visualDensity: VisualDensity.compact,
                           constraints: const BoxConstraints(
